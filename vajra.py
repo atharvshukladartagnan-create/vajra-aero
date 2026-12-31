@@ -8,28 +8,26 @@ from sgp4.api import Satrec, WGS72
 from sgp4.api import jday
 from streamlit_autorefresh import st_autorefresh
 
+from vajra_ui import hangar, show_chart
+
 st.set_page_config(page_title="VAJRA - Indian Aerospace Simulator", layout="wide", page_icon="⚡")
 
 st.markdown("""
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;700&family=Rajdhani:wght@300;400;500;600;700&display=swap');
 .stApp { background: linear-gradient(160deg, #0c1a2e 0%, #112240 100%); }
-.hud-title {
-    font-family: 'Archivo', sans-serif; font-size: 2.8rem; font-weight: 900;
-    color: #f0f4f8; text-align: center; letter-spacing: 2px; margin-bottom: 0;
-}
-.hud-title span { color: #ff9933; }
-.hud-subtitle {
-    font-family: 'Rajdhani', sans-serif; font-size: 1.05rem; color: #7a8ba4;
-    text-align: center; letter-spacing: 6px; text-transform: uppercase; margin-top: 0;
-}
+.stApp { background: radial-gradient(1200px 700px at 75% -10%, #14284a 0%, transparent 60%), #060b14; }
+[data-testid="stMainBlockContainer"] { max-width: 1480px; padding-top: 1.6rem; padding-left: clamp(1rem, 3vw, 3rem); padding-right: clamp(1rem, 3vw, 3rem); }
+.brand { margin-bottom: 14px; display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
+.brand h1.hud-title { font-family: 'Archivo', sans-serif; font-size: 1.7rem; font-weight: 900; color: #ff9933; letter-spacing: -0.01em; padding: 0; margin: 0; }
+.brand p.hud-subtitle { font-family: 'Archivo', sans-serif; font-size: 0.95rem; color: #a9b8cb; margin: 0; }
 .hud-card {
-    background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08);
-    border-radius: 12px; padding: 20px; margin: 8px 0;
+    background: linear-gradient(180deg, rgba(255,255,255,0.06), rgba(255,255,255,0.02)); border: 1px solid rgba(255,255,255,0.09);
+    border-radius: 14px; padding: 20px; margin: 8px 0;
 }
 .hud-metric { font-family: 'JetBrains Mono', monospace; text-align: center; padding: 15px 10px; }
 .hud-metric .value {
-    font-size: 1.7rem; font-weight: 700; color: #f0f4f8; display: block;
+    font-size: clamp(1.4rem, 2.2vw, 2.1rem); font-weight: 700; color: #f7fafc; display: block;
 }
 .hud-metric .label {
     font-family: 'Rajdhani', sans-serif; font-size: 0.8rem; color: #7a8ba4;
@@ -60,8 +58,12 @@ st.markdown("""
 .alert-transonic { background: rgba(255,153,51,0.08); border-left: 3px solid #ff9933; color: #ffb366; }
 .alert-normal { background: rgba(74,222,128,0.08); border-left: 3px solid #4ade80; color: #86efac; }
 .alert-limit { background: rgba(239,68,68,0.08); border-left: 3px solid #ef4444; color: #fca5a5; }
+.alert-warning { background: rgba(255,153,51,0.08); border-left: 3px solid #ff9933; color: #ffcc80; }
 .alert-info { background: rgba(255,153,51,0.08); border-left: 3px solid #ff9933; color: #ffcc80; }
-div[data-testid="stSidebar"] { background: linear-gradient(180deg, #091626, #0c1a2e, #091626); border-right: 1px solid rgba(255,255,255,0.06); }
+[data-testid="stSidebar"] { background: #080f1b; border-right: 1px solid rgba(255,255,255,0.06); }
+div[data-testid="stPlotlyChart"] { border: 1px solid rgba(255,255,255,0.09); border-radius: 12px; overflow: hidden; }
+iframe[title*="vajra_hangar"] { border: 1px solid rgba(255,255,255,0.09); border-radius: 14px; display: block; }
+header[data-testid="stHeader"] { background: transparent; }
 </style>
 """, unsafe_allow_html=True)
 
@@ -100,10 +102,18 @@ def isa_atmosphere(alt):
     return t, p, rho, a
 
 
-def simulate_launch(stages, total_mass):
+def air_density(alt):
+    """ISA to 20 km, then a 7 km scale height that matches the real air density near 85 km."""
+    if alt <= 20000:
+        return isa_atmosphere(max(alt, 0))[2]
+    return isa_atmosphere(20000)[2] * np.exp(-(alt - 20000) / 7000)
+
+
+def simulate_launch(stages, payload):
+    """Straight-up climb. Liftoff mass is the stages plus the payload, so mass always balances."""
     dt = 0.5
     t_sim, alt_sim, vel_sim, acc_sim, mach_sim = [0], [0], [0], [0], [0]
-    current_mass = total_mass
+    current_mass = payload + sum(s["mass_full"] for s in stages)
     v, h = 0.0, 0.0
     stage_boundaries = []
     for si, stage in enumerate(stages):
@@ -111,21 +121,21 @@ def simulate_launch(stages, total_mass):
         mdot = fuel_mass / stage["burn_time"]
         for step in range(int(stage["burn_time"] / dt)):
             t = t_sim[-1] + dt
-            t_atm, p_atm, rho_atm, a_atm = isa_atmosphere(min(h, 20000))
+            t_atm, p_atm, _, a_atm = isa_atmosphere(min(h, 20000))
+            rho_atm = air_density(h)
             g = 9.81 * (6371000 / (6371000 + h)) ** 2
             thrust = stage["thrust"] * 1000
             drag_f = 0.5 * rho_atm * v**2 * 0.3 * (3.14 * 1.5**2) if h < 80000 else 0
-            acc = (thrust - drag_f) / current_mass - g
-            v = max(0, v + acc * dt)
+            felt = (thrust - drag_f) / current_mass
+            v = max(0, v + (felt - g) * dt)
             h = h + v * dt
             current_mass -= mdot * dt
             t_sim.append(t)
             alt_sim.append(h / 1000)
             vel_sim.append(v)
-            acc_sim.append(acc / 9.81)
+            acc_sim.append(felt / 9.81)
             mach_sim.append(v / a_atm if h < 20000 else v / 295.0)
         current_mass -= stage["mass_empty"]
-        current_mass = max(current_mass, 500)
         stage_boundaries.append((t_sim[-1], alt_sim[-1], stage["name"]))
     return t_sim, alt_sim, vel_sim, acc_sim, mach_sim, stage_boundaries
 
@@ -143,10 +153,10 @@ def show_launch_charts(name, t_sim, alt_sim, vel_sim, acc_sim, mach_sim, stage_b
         font=dict(color=CHART_TITLE, family='Archivo', size=14)),
         xaxis_title="Time (s)", yaxis_title="Altitude (km)")
     plotly_layout(fig_traj, height=400)
-    st.plotly_chart(fig_traj, use_container_width=True)
+    show_chart(fig_traj)
 
     with st.expander("What am I looking at?"):
-        st.markdown("The orange curve shows the rocket climbing through the atmosphere. Dotted lines mark **stage separations** — when an empty fuel tank is dropped so the rocket gets lighter and accelerates faster.")
+        st.markdown("The orange curve shows the rocket climbing through the atmosphere. Dotted lines mark **stage separations** — when an empty fuel tank is dropped so the rocket gets lighter and accelerates faster. This model climbs **straight up**; a real launch tips over sideways to reach orbit, so real altitudes are lower.")
 
     vc1, vc2 = st.columns(2)
     with vc1:
@@ -157,7 +167,7 @@ def show_launch_charts(name, t_sim, alt_sim, vel_sim, acc_sim, mach_sim, stage_b
             font=dict(color=CHART_TITLE, family='Archivo', size=12)),
             xaxis_title="Time (s)", yaxis_title="Velocity (m/s)")
         plotly_layout(fig_vel, height=350)
-        st.plotly_chart(fig_vel, use_container_width=True)
+        show_chart(fig_vel)
         with st.expander("About velocity"):
             st.markdown("Speed builds with each stage. To reach orbit you need ~7,800 m/s (28,000 km/h) — 23x the speed of sound.")
     with vc2:
@@ -170,7 +180,7 @@ def show_launch_charts(name, t_sim, alt_sim, vel_sim, acc_sim, mach_sim, stage_b
             font=dict(color=CHART_TITLE, family='Archivo', size=12)),
             xaxis_title="Time (s)", yaxis_title="G-force")
         plotly_layout(fig_g, height=350)
-        st.plotly_chart(fig_g, use_container_width=True)
+        show_chart(fig_g)
         with st.expander("About G-force"):
             st.markdown("As fuel burns the rocket gets lighter but thrust stays the same, so G-force **rises** through each stage. The red line is the human tolerance limit (~6G).")
 
@@ -178,7 +188,7 @@ def show_launch_charts(name, t_sim, alt_sim, vel_sim, acc_sim, mach_sim, stage_b
     <div class="hud-card" style="display:flex; justify-content:space-around; flex-wrap:wrap;">
       <div class="hud-metric"><span class="value">{max(alt_sim):.0f} km</span><span class="label">Max Alt</span></div>
       <div class="hud-metric"><span class="value">{max(vel_sim):.0f} m/s</span><span class="label">Max Vel</span></div>
-      <div class="hud-metric"><span class="value">{max(vel_sim)/1000*3.6:.0f} km/h</span><span class="label">Max Speed</span></div>
+      <div class="hud-metric"><span class="value">{max(vel_sim)*3.6:,.0f} km/h</span><span class="label">Max Speed</span></div>
       <div class="hud-metric"><span class="value">{max(mach_sim):.1f}</span><span class="label">Max Mach</span></div>
       <div class="hud-metric"><span class="value">{max(acc_sim):.1f}G</span><span class="label">Peak G</span></div>
       <div class="hud-metric"><span class="value">{t_sim[-1]:.0f}s</span><span class="label">Total Burn</span></div>
@@ -198,8 +208,7 @@ def show_stage_cards(stages):
 
 
 # --- HEADER ---
-st.markdown('<h1 class="hud-title">V<span>A</span>JR<span>A</span></h1>', unsafe_allow_html=True)
-st.markdown('<p class="hud-subtitle">Indian Aerospace Simulator Platform</p>', unsafe_allow_html=True)
+st.markdown('<div class="brand"><h1 class="hud-title">VAJRA</h1><p class="hud-subtitle">Indian aerospace simulator</p></div>', unsafe_allow_html=True)
 
 # --- SIDEBAR NAVIGATION ---
 st.sidebar.markdown('<p class="section-header">Navigate</p>', unsafe_allow_html=True)
@@ -278,6 +287,7 @@ if page == "HAL Tejas Mk1A":
     </div>
     """, unsafe_allow_html=True)
 
+    hangar("tejas", "HAL Tejas Mk1A", "Press Low pass, then raise Mach above 1 to see the shock cone", mach=mach)
     st.markdown('<p class="section-header">HAL Tejas Mk1A — Supersonic Flight Simulator</p>', unsafe_allow_html=True)
 
     with st.expander("About Tejas"):
@@ -337,7 +347,7 @@ if page == "HAL Tejas Mk1A":
                     zaxis=dict(backgroundcolor='rgb(10,18,36)', gridcolor=CHART_GRID, color=CHART_AXIS),
                     bgcolor='rgb(10,18,36)', aspectmode='data'),
                 paper_bgcolor='rgba(0,0,0,0)', height=500, margin=dict(l=0, r=0, t=40, b=0))
-            st.plotly_chart(fig1, use_container_width=True)
+            show_chart(fig1)
             with st.expander("How does a Mach cone work?"):
                 st.markdown(f"When Tejas flies faster than sound, air piles up into a cone-shaped shockwave behind the jet — like the V-wake behind a boat. At Mach {mach:.1f}, the cone half-angle is **{half_angle:.1f} degrees**. Faster = narrower cone.")
         else:
@@ -369,7 +379,7 @@ if page == "HAL Tejas Mk1A":
         fig2.update_layout(title=dict(text=tt, font=dict(color=CHART_TITLE, family='Archivo', size=13)),
             xaxis_title="Position", yaxis_title="P / P∞")
         plotly_layout(fig2, height=500)
-        st.plotly_chart(fig2, use_container_width=True)
+        show_chart(fig2)
         if mach >= 1.0:
             with st.expander("What is an N-wave?"):
                 st.markdown("A sonic boom sounds like a double bang. Pressure spikes up (front shock), drops below normal, then spikes again (rear shock). This **N-shape** is why it's called an N-wave. The dashed line is normal atmospheric pressure.")
@@ -395,7 +405,7 @@ if page == "HAL Tejas Mk1A":
         plotly_layout(fig3, showlegend=False)
         fig3.update_layout(yaxis=dict(color='#c0cfe0', tickfont=dict(size=13, family='Rajdhani')),
                            xaxis=dict(title="Force (kN)"), margin=dict(l=80, r=60, t=20, b=40))
-        st.plotly_chart(fig3, use_container_width=True)
+        show_chart(fig3)
         with st.expander("What are the four forces?"):
             st.markdown(f"**Lift** (wings push up) vs **Weight** (gravity pulls down). **Thrust** (engine pushes forward) vs **Drag** (air resistance). For level flight at constant speed, Lift=Weight and Thrust=Drag. Currently: **{bal}**.")
 
@@ -421,7 +431,7 @@ if page == "HAL Tejas Mk1A":
             annotation_font=dict(color=MUTED))
         plotly_layout(fig4)
         fig4.update_layout(xaxis=dict(title="Mach"), yaxis=dict(title="Altitude (km)"))
-        st.plotly_chart(fig4, use_container_width=True)
+        show_chart(fig4)
         with st.expander("What is a flight envelope?"):
             st.markdown("The orange area is where Tejas **can** fly — every valid Mach + altitude combo. The star is your current position. Outside the envelope: either too slow to generate enough lift, or beyond structural/engine limits.")
 
@@ -450,7 +460,7 @@ if page == "HAL Tejas Mk1A":
         fig5.add_trace(go.Scatter(x=[mach], y=[cd], mode='markers', marker=dict(size=12, color=TEXT), name=f'CD={cd:.4f}'))
         plotly_layout(fig5, height=400)
         fig5.update_layout(xaxis=dict(title="Mach"), yaxis=dict(title="CD"))
-        st.plotly_chart(fig5, use_container_width=True)
+        show_chart(fig5)
         with st.expander("What is drag coefficient?"):
             st.markdown("**Drag coefficient** measures air resistance. Watch it spike near Mach 1 — that's the **sound barrier** (transonic drag rise). Past Mach 1.2 it drops as the aircraft is fully supersonic. This spike is why breaking the sound barrier needs so much thrust.")
 
@@ -466,7 +476,7 @@ if page == "HAL Tejas Mk1A":
             annotation_text="Tropopause (11 km)", annotation_font=dict(color=ACCENT, size=9))
         plotly_layout(fig6, height=400)
         fig6.update_layout(xaxis=dict(title="Temperature (°C)"), yaxis=dict(title="Altitude (km)"))
-        st.plotly_chart(fig6, use_container_width=True)
+        show_chart(fig6)
         with st.expander("What is the ISA model?"):
             st.markdown("Temperature drops 6.5 C per km up to 11 km (**troposphere**), then stays flat at -56.5 C (**stratosphere**). This is the International Standard Atmosphere (ISA) — the global model pilots and engineers use to calculate aircraft performance.")
 
@@ -486,7 +496,7 @@ if page == "HAL Tejas Mk1A":
             font=dict(color='#fca5a5', size=12, family='Rajdhani'), showarrow=True, arrowcolor=RED)
         plotly_layout(fig7, height=350)
         fig7.update_layout(xaxis=dict(title="Lateral Distance (km)"), yaxis=dict(title="Overpressure"))
-        st.plotly_chart(fig7, use_container_width=True)
+        show_chart(fig7)
         with st.expander("How wide is the boom?"):
             st.markdown(f"Everyone inside this **{bw:.1f} km wide** strip on the ground hears the sonic boom. The peak is directly below the jet. Higher altitude = wider but weaker boom. Lower altitude = narrower but louder.")
 
@@ -533,6 +543,7 @@ elif page == "Chandrayaan 3":
 
     phase = st.sidebar.radio("Mission Phase", ["Earth Orbit Raising", "Lunar Orbit & Landing"], label_visibility="collapsed")
 
+    hangar("lander", "Vikram lander and Pragyan rover", "Chandrayaan 3")
     st.markdown('<p class="section-header">Chandrayaan 3 — Lunar Landing Mission</p>', unsafe_allow_html=True)
     with st.expander("About Chandrayaan 3"):
         st.markdown("India's successful lunar landing mission. On **23 August 2023**, the Vikram lander touched down near the Moon's south pole, making India the **4th country** to soft-land on the Moon and the **1st to land near the south pole**. The Pragyan rover operated for 14 days, confirming the presence of sulphur on the lunar surface.")
@@ -578,7 +589,7 @@ elif page == "Chandrayaan 3":
             oy = r * np.sin(theta)
             is_current = (i == orbit_idx)
             fig_orb.add_trace(go.Scatter(x=ox, y=oy, mode='lines',
-                line=dict(color=orbit_colors[i], width=3 if is_current else 1.5,
+                line=dict(color=ACCENT if is_current else orbit_colors[i], width=3 if is_current else 1.5,
                           dash='solid' if is_current else 'dot'),
                 name=ob['name'], showlegend=is_current))
 
@@ -601,7 +612,7 @@ elif page == "Chandrayaan 3":
             yaxis=dict(range=[-max_r - pad, max_r + pad]),
             showlegend=True, legend=dict(font=dict(color=MUTED, size=10)))
         plotly_layout(fig_orb, height=550)
-        st.plotly_chart(fig_orb, use_container_width=True)
+        show_chart(fig_orb)
 
         with st.expander("Why raise orbits gradually?"):
             st.markdown("A single burn to the Moon would need enormous thrust. Instead, ISRO fires engines at perigee (closest point to Earth) for a few minutes each pass. Each burn stretches the orbit's far side (apogee) further out. After 5 raises, the apogee reaches 127,000+ km, and one final TLI burn sends the spacecraft on a trajectory that reaches the Moon's gravitational sphere of influence (~66,000 km from the Moon).")
@@ -620,7 +631,7 @@ elif page == "Chandrayaan 3":
                 font=dict(color=CHART_TITLE, family='Archivo', size=13)),
             xaxis=dict(tickangle=-30), yaxis_title="Delta-V (m/s)")
         plotly_layout(fig_dv, height=380)
-        st.plotly_chart(fig_dv, use_container_width=True)
+        show_chart(fig_dv)
 
         total_dv = sum(dv_vals)
         st.markdown(f"""
@@ -671,7 +682,7 @@ elif page == "Chandrayaan 3":
             oy = r * np.sin(theta)
             is_current = (i == lunar_idx)
             fig_lunar.add_trace(go.Scatter(x=ox, y=oy, mode='lines',
-                line=dict(color=lunar_colors[i], width=3 if is_current else 1.5,
+                line=dict(color=GREEN if is_current else lunar_colors[i], width=3 if is_current else 1.5,
                           dash='solid' if is_current else 'dot'),
                 name=lo['name'], showlegend=is_current))
 
@@ -693,7 +704,7 @@ elif page == "Chandrayaan 3":
             yaxis=dict(range=[-max_lr - lpad, max_lr + lpad]),
             showlegend=True, legend=dict(font=dict(color=MUTED, size=10)))
         plotly_layout(fig_lunar, height=550)
-        st.plotly_chart(fig_lunar, use_container_width=True)
+        show_chart(fig_lunar)
 
         st.markdown('<p class="section-header">Orbital Velocity</p>', unsafe_allow_html=True)
         rp_m = (R_MOON + lorb['periselene']) * 1000
@@ -722,7 +733,7 @@ elif page == "Chandrayaan 3":
                 font=dict(color=CHART_TITLE, family='Archivo', size=12)),
                 xaxis_title="True Anomaly (degrees)", yaxis_title="Velocity (m/s)")
             plotly_layout(fig_vel, height=380)
-            st.plotly_chart(fig_vel, use_container_width=True)
+            show_chart(fig_vel)
             with st.expander("Why does velocity change?"):
                 st.markdown("In an elliptical orbit, the spacecraft moves fastest at periselene (closest to Moon) and slowest at aposelene (farthest). This is Kepler's second law: equal areas in equal times. The vis-viva equation gives the exact velocity at any point.")
 
@@ -738,7 +749,7 @@ elif page == "Chandrayaan 3":
                 font=dict(color=CHART_TITLE, family='Archivo', size=12)),
                 xaxis=dict(tickangle=-30), yaxis_title="Delta-V (m/s)")
             plotly_layout(fig_ldv, height=380)
-            st.plotly_chart(fig_ldv, use_container_width=True)
+            show_chart(fig_ldv)
 
         total_lunar_dv = sum(dv_lunar_vals)
         st.markdown(f"""
@@ -772,7 +783,7 @@ elif page == "Chandrayaan 3":
                     font=dict(color=CHART_TITLE, family='Archivo', size=12)),
                     xaxis_title="Time (s)", yaxis_title="Altitude (km)")
                 plotly_layout(fig_da, height=380)
-                st.plotly_chart(fig_da, use_container_width=True)
+                show_chart(fig_da)
 
             with dc2:
                 fig_dv2 = go.Figure()
@@ -782,7 +793,7 @@ elif page == "Chandrayaan 3":
                     font=dict(color=CHART_TITLE, family='Archivo', size=12)),
                     xaxis_title="Time (s)", yaxis_title="Horizontal Velocity (m/s)")
                 plotly_layout(fig_dv2, height=380)
-                st.plotly_chart(fig_dv2, use_container_width=True)
+                show_chart(fig_dv2)
 
             with st.expander("How does powered descent work?"):
                 st.markdown("The hardest part of the mission. Vikram must kill 1.68 km/s of horizontal velocity while dropping 25 km, using only its onboard fuel and autonomous guidance. At 800m it hovers, scans the surface with hazard detection cameras, picks a safe spot, and descends vertically. The final 2 meters are in free fall at less than 2 m/s. Chandrayaan 2's Vikram lander failed at this exact phase in 2019.")
@@ -808,7 +819,7 @@ elif page == "PSLV-XL":
             {"name": "PS3 (Solid)", "thrust": 246, "burn_time": 112, "mass_full": 7600, "mass_empty": 1000, "isp": 294},
             {"name": "PS4 (Twin Engine)", "thrust": 15.2, "burn_time": 525, "mass_full": 2500, "mass_empty": 920, "isp": 318},
         ],
-        "total_mass": 320000,
+        "payload": 1750,
     }
     st.sidebar.markdown('<p class="section-header">PSLV-XL Specs</p>', unsafe_allow_html=True)
     st.sidebar.markdown("""
@@ -823,11 +834,12 @@ elif page == "PSLV-XL":
     """, unsafe_allow_html=True)
     st.sidebar.markdown("---")
     show_stage_cards(pslv["stages"])
+    hangar("pslv", "PSLV-XL", "44.4 m tall, four stages, six strap-on boosters")
     st.markdown('<p class="section-header">ISRO PSLV-XL — Polar Satellite Launch Vehicle</p>', unsafe_allow_html=True)
     with st.expander("About PSLV"):
         st.markdown("ISRO's most reliable rocket with 60+ missions. PSLV launched Chandrayaan-1 (India's first Moon mission) and Mars Orbiter Mission (Mangalyaan). It uses a unique **alternating solid-liquid-solid-liquid** 4-stage design.")
     st.markdown('<div class="alert-box alert-info">A rocket has stages because fuel tanks are heavy — once empty, you drop them. Each dropped stage means less dead weight, so the remaining fuel accelerates you more efficiently.</div>', unsafe_allow_html=True)
-    t_sim, alt_sim, vel_sim, acc_sim, mach_sim, stage_boundaries = simulate_launch(pslv["stages"], pslv["total_mass"])
+    t_sim, alt_sim, vel_sim, acc_sim, mach_sim, stage_boundaries = simulate_launch(pslv["stages"], pslv["payload"])
     show_launch_charts("PSLV-XL", t_sim, alt_sim, vel_sim, acc_sim, mach_sim, stage_boundaries)
 
 
@@ -841,7 +853,7 @@ elif page == "GSLV Mk III (LVM3)":
             {"name": "L110 (Vikas x2)", "thrust": 1598, "burn_time": 200, "mass_full": 116000, "mass_empty": 6700, "isp": 293},
             {"name": "C25 (CE-20 Cryo)", "thrust": 186, "burn_time": 584, "mass_full": 28000, "mass_empty": 3400, "isp": 443},
         ],
-        "total_mass": 640000,
+        "payload": 10000,
     }
     st.sidebar.markdown('<p class="section-header">LVM3 Specs</p>', unsafe_allow_html=True)
     st.sidebar.markdown("""
@@ -856,11 +868,12 @@ elif page == "GSLV Mk III (LVM3)":
     """, unsafe_allow_html=True)
     st.sidebar.markdown("---")
     show_stage_cards(lvm3["stages"])
+    hangar("lvm3", "LVM3", "Two S200 boosters, L110 core and C25 cryogenic stage")
     st.markdown('<p class="section-header">ISRO GSLV Mk III (LVM3) — India\'s Heavy-Lift Rocket</p>', unsafe_allow_html=True)
     with st.expander("About LVM3"):
         st.markdown("India's most powerful rocket. LVM3 launched Chandrayaan-3 (Moon landing, 2023) and will carry the **Gaganyaan** crew capsule for India's first human spaceflight. Its CE-20 cryogenic upper stage uses liquid hydrogen + oxygen — the most efficient chemical propulsion known.")
     st.markdown('<div class="alert-box alert-info"><b>Cryogenic engine (Isp 443s)</b> is nearly twice as fuel-efficient as solid motors (Isp ~270s). Isp (specific impulse) measures how many seconds one kg of fuel can produce one kg of thrust. Higher = better.</div>', unsafe_allow_html=True)
-    t_sim, alt_sim, vel_sim, acc_sim, mach_sim, stage_boundaries = simulate_launch(lvm3["stages"], lvm3["total_mass"])
+    t_sim, alt_sim, vel_sim, acc_sim, mach_sim, stage_boundaries = simulate_launch(lvm3["stages"], lvm3["payload"])
     show_launch_charts("LVM3", t_sim, alt_sim, vel_sim, acc_sim, mach_sim, stage_boundaries)
 
 
@@ -873,7 +886,7 @@ elif page == "Agnikul Cosmos — Agnibaan":
             {"name": "Stage 1 (Agnilet Cluster)", "thrust": 120, "burn_time": 130, "mass_full": 10000, "mass_empty": 1200, "isp": 290},
             {"name": "Stage 2 (Agnilet)", "thrust": 25, "burn_time": 320, "mass_full": 3000, "mass_empty": 400, "isp": 310},
         ],
-        "total_mass": 14000,
+        "payload": 100,
     }
     st.sidebar.markdown('<p class="section-header">Agnibaan Specs</p>', unsafe_allow_html=True)
     st.sidebar.markdown("""
@@ -888,13 +901,14 @@ elif page == "Agnikul Cosmos — Agnibaan":
     """, unsafe_allow_html=True)
     st.sidebar.markdown("---")
     show_stage_cards(agnibaan["stages"])
+    hangar("agnibaan", "Agnibaan", "Two stages with 3D-printed Agnilet engines")
     st.markdown('<p class="section-header">Agnikul Cosmos — Agnibaan Launch Vehicle</p>', unsafe_allow_html=True)
     with st.expander("About Agnikul Cosmos"):
         st.markdown("India's first private orbital rocket company, incubated at **IIT Madras**. Agnikul created the world's first **single-piece 3D-printed rocket engine** (Agnilet). Their SOrTeD sub-orbital test flight in May 2024 made history — the first private Indian rocket to launch from Indian soil.")
     with st.expander("What is a 3D-printed engine?"):
         st.markdown("Traditional rocket engines have 100+ parts welded together. Agnikul's Agnilet is printed as a single piece of metal — fewer failure points, faster to build, and cheaper. This could make space launches affordable for small satellites.")
     st.markdown('<div class="alert-box alert-transonic">Trajectory below is a simulation based on publicly available specifications. Agnibaan is still in development — actual flight data may differ.</div>', unsafe_allow_html=True)
-    t_sim, alt_sim, vel_sim, acc_sim, mach_sim, stage_boundaries = simulate_launch(agnibaan["stages"], agnibaan["total_mass"])
+    t_sim, alt_sim, vel_sim, acc_sim, mach_sim, stage_boundaries = simulate_launch(agnibaan["stages"], agnibaan["payload"])
     show_launch_charts("Agnibaan", t_sim, alt_sim, vel_sim, acc_sim, mach_sim, stage_boundaries)
 
 
@@ -908,7 +922,7 @@ elif page == "Skyroot — Vikram-1":
             {"name": "Kalam-5 (Solid)", "thrust": 60, "burn_time": 115, "mass_full": 5500, "mass_empty": 700, "isp": 280},
             {"name": "Raman-2 (Liquid)", "thrust": 3.5, "burn_time": 420, "mass_full": 1500, "mass_empty": 300, "isp": 315},
         ],
-        "total_mass": 55000,
+        "payload": 480,
     }
     st.sidebar.markdown('<p class="section-header">Vikram-1 Specs</p>', unsafe_allow_html=True)
     st.sidebar.markdown("""
@@ -923,13 +937,14 @@ elif page == "Skyroot — Vikram-1":
     """, unsafe_allow_html=True)
     st.sidebar.markdown("---")
     show_stage_cards(vikram1["stages"])
+    hangar("vikram1", "Vikram-1", "Three-stage small satellite launcher")
     st.markdown('<p class="section-header">Skyroot Aerospace — Vikram-1 Launch Vehicle</p>', unsafe_allow_html=True)
     with st.expander("About Skyroot"):
         st.markdown("Founded by ex-ISRO engineers, Skyroot launched **Vikram-S** in November 2022 — India's first-ever private rocket (mission \"Prarambh\", meaning \"The Beginning\"). Named after Dr. Vikram Sarabhai, the father of India's space programme. Their Raman upper-stage engine is also 3D-printed.")
     with st.expander("Why do private rockets matter?"):
         st.markdown("ISRO builds large rockets for government missions. Private companies like Skyroot build smaller, cheaper rockets for the booming small-satellite industry — companies need quick, affordable access to orbit for Earth observation, IoT, and telecom constellations.")
     st.markdown('<div class="alert-box alert-transonic">Trajectory below is a simulation based on publicly available specifications. Vikram-1 is still in development — actual flight data may differ.</div>', unsafe_allow_html=True)
-    t_sim, alt_sim, vel_sim, acc_sim, mach_sim, stage_boundaries = simulate_launch(vikram1["stages"], vikram1["total_mass"])
+    t_sim, alt_sim, vel_sim, acc_sim, mach_sim, stage_boundaries = simulate_launch(vikram1["stages"], vikram1["payload"])
     show_launch_charts("Vikram-1", t_sim, alt_sim, vel_sim, acc_sim, mach_sim, stage_boundaries)
 
 
@@ -1000,7 +1015,7 @@ elif page == "BrahMos Missile":
         font=dict(color=CHART_TITLE, family='Archivo', size=14)),
         xaxis_title="Range (km)", yaxis_title="Altitude (km)")
     plotly_layout(fig_bm, height=450)
-    st.plotly_chart(fig_bm, use_container_width=True)
+    show_chart(fig_bm)
     with st.expander("Flight phases explained"):
         st.markdown(f"**3 phases:** (1) **Climb** — solid booster fires, missile climbs to {cruise_alt/1000:.0f} km, booster drops, {sp['engine'].lower()} ignites. (2) **Cruise** — sustained Mach {sp['speed_mach']} flight. (3) **Terminal dive** — missile drops to just {sea_skim_alt}m above sea (sea-skimming), nearly invisible to ship radar.")
     st.markdown(f"""
@@ -1053,6 +1068,7 @@ elif page == "AMCA Stealth Fighter":
     </div>
     """, unsafe_allow_html=True)
 
+    hangar("amca", "AMCA", "Fifth-generation stealth fighter, concept model", mach=0.9)
     st.markdown('<p class="section-header">AMCA — Advanced Medium Combat Aircraft</p>', unsafe_allow_html=True)
     with st.expander("About AMCA"):
         st.markdown("India's upcoming 5th generation stealth fighter, designed by ADA (Aeronautical Development Agency) and HAL. Features internal weapons bays, radar-absorbent materials, and a planform designed to minimize radar cross section. First flight expected around 2025-2026. Will make India the 4th country to develop a domestic stealth fighter.")
@@ -1083,7 +1099,7 @@ elif page == "AMCA Stealth Fighter":
             yaxis=dict(autorange='reversed'))
         plotly_layout(fig_rcs, height=400)
         fig_rcs.update_layout(margin=dict(l=100, r=80))
-        st.plotly_chart(fig_rcs, use_container_width=True)
+        show_chart(fig_rcs)
         with st.expander("Why log scale?"):
             st.markdown("RCS values span 5 orders of magnitude: from 10 m² (Su-30) down to 0.0001 m² (F-22). A log scale lets you see all of them on one chart. Each grid line is 10x smaller than the previous one.")
 
@@ -1105,7 +1121,7 @@ elif page == "AMCA Stealth Fighter":
             yaxis=dict(autorange='reversed'))
         plotly_layout(fig_det, height=400)
         fig_det.update_layout(margin=dict(l=100, r=80))
-        st.plotly_chart(fig_det, use_container_width=True)
+        show_chart(fig_det)
         with st.expander("What is detection range?"):
             st.markdown(f"Using the radar equation with {radar_power_kw} kW at {radar_freq_ghz} GHz. Detection range scales with the **4th root** of RCS — so you need to reduce RCS by 16x to halve the detection distance. AMCA's low RCS means an enemy radar detects it much later than a conventional fighter.")
 
@@ -1130,7 +1146,7 @@ elif page == "AMCA Stealth Fighter":
         paper_bgcolor='rgba(0,0,0,0)', height=500, showlegend=True,
         legend=dict(font=dict(color=MUTED, size=11)),
         title=dict(text="RCS vs Aspect Angle (Tejas vs AMCA)", font=dict(color=CHART_TITLE, family='Archivo', size=14)))
-    st.plotly_chart(fig_ang, use_container_width=True)
+    show_chart(fig_ang)
     with st.expander("Reading the radar pattern"):
         st.markdown("0° is head-on (nose), 180° is tail-on. Stealth aircraft are designed to minimize the frontal RCS since that's the angle an enemy sees first. AMCA's angular shaping deflects radar energy to the sides instead of bouncing it back. Notice how AMCA's pattern is dramatically smaller than Tejas at every angle.")
 
@@ -1220,7 +1236,7 @@ elif page == "Akash Missile":
         font=dict(color=CHART_TITLE, family='Archivo', size=14)),
         xaxis_title="Range (km)", yaxis_title="Altitude (km)")
     plotly_layout(fig_int, height=450)
-    st.plotly_chart(fig_int, use_container_width=True)
+    show_chart(fig_int)
 
     with st.expander("Proportional navigation explained"):
         st.markdown("The missile measures the angle to the target (line of sight). If the angle is changing, the missile turns proportionally to kill that rotation. When the angle stops changing, the missile is on a collision course. This is mathematically proven to be the optimal guidance law for constant-speed engagements.")
@@ -1263,7 +1279,7 @@ elif page == "Akash Missile":
         font=dict(color=CHART_TITLE, family='Archivo', size=14)),
         xaxis_title="Range (km)", yaxis_title="Altitude (km)")
     plotly_layout(fig_env, height=400)
-    st.plotly_chart(fig_env, use_container_width=True)
+    show_chart(fig_env)
     env_status = "INSIDE KILL ZONE" if in_envelope else "OUTSIDE ENVELOPE"
     env_class = "alert-boom" if in_envelope else "alert-normal"
     st.markdown(f'<div class="alert-box {env_class}">Target is <b>{env_status}</b> at {target_range_km} km range, {target_alt_km} km altitude</div>', unsafe_allow_html=True)
@@ -1294,6 +1310,7 @@ elif page == "Gaganyaan Re-entry":
     </div>
     """, unsafe_allow_html=True)
 
+    hangar("capsule", "Gaganyaan crew module", "Press Re-entry to light the heat shield")
     st.markdown('<p class="section-header">Gaganyaan — India\'s Human Spaceflight Programme</p>', unsafe_allow_html=True)
     with st.expander("About Gaganyaan"):
         st.markdown("India's first crewed spacecraft. The Crew Module is designed to carry 3 astronauts (called Vyomanauts) to low Earth orbit. The most critical phase is re-entry: the capsule hits the atmosphere at 7.8 km/s (28,000 km/h) and must decelerate to parachute speed without exceeding 4G or letting the heat shield temperature breach limits. Two uncrewed test flights (TV-D1 in Oct 2023 successfully tested the crew escape system) precede the crewed mission.")
@@ -1313,9 +1330,8 @@ elif page == "Gaganyaan Re-entry":
     t = 0
     while alt > 0 and t < 2000:
         t += dt
-        _, _, rho, a = isa_atmosphere(min(max(alt, 0), 20000)) if alt < 85000 else (200, 0.01, 1.225 * np.exp(-alt / 8500), 295)
-        if alt >= 85000:
-            rho = 1.225 * np.exp(-alt / 8500)
+        a = isa_atmosphere(min(max(alt, 0), 20000))[3]
+        rho = air_density(alt)
         q = 0.5 * rho * vel**2
         drag = q * cd * area
         lift = q * cl * area
@@ -1359,17 +1375,17 @@ elif page == "Gaganyaan Re-entry":
             line=dict(color=ACCENT, width=3), name='Altitude'))
         if drogue_t:
             fig_alt.add_vline(x=drogue_t, line_dash="dot", line_color="rgba(74,222,128,0.4)")
-            fig_alt.add_annotation(x=drogue_t, y=15, text="Drogue",
+            fig_alt.add_annotation(x=drogue_t, y=15, text="Drogue", ax=-45, ay=-55,
                 font=dict(color=GREEN, size=9, family='Rajdhani'), showarrow=True, arrowcolor=GREEN)
         if main_t:
             fig_alt.add_vline(x=main_t, line_dash="dot", line_color="rgba(96,165,250,0.4)")
-            fig_alt.add_annotation(x=main_t, y=5, text="Main Chute",
+            fig_alt.add_annotation(x=main_t, y=5, text="Main chute", ax=-60, ay=-22,
                 font=dict(color='#60a5fa', size=9, family='Rajdhani'), showarrow=True, arrowcolor='#60a5fa')
         fig_alt.update_layout(title=dict(text="Re-entry Altitude Profile",
             font=dict(color=CHART_TITLE, family='Archivo', size=12)),
             xaxis_title="Time (s)", yaxis_title="Altitude (km)")
         plotly_layout(fig_alt, height=380)
-        st.plotly_chart(fig_alt, use_container_width=True)
+        show_chart(fig_alt)
 
     with c2:
         fig_vel2 = go.Figure()
@@ -1379,7 +1395,7 @@ elif page == "Gaganyaan Re-entry":
             font=dict(color=CHART_TITLE, family='Archivo', size=12)),
             xaxis_title="Time (s)", yaxis_title="Velocity (km/s)")
         plotly_layout(fig_vel2, height=380)
-        st.plotly_chart(fig_vel2, use_container_width=True)
+        show_chart(fig_vel2)
 
     with st.expander("Why is re-entry so dangerous?"):
         st.markdown(f"At {v_entry:.0f} m/s, the capsule has kinetic energy equivalent to roughly {0.5 * mass * v_entry**2 / 4.184e9:.0f} tonnes of TNT. All of this must be converted to heat by air friction. The heat shield ablates (burns away in a controlled manner), carrying heat away from the capsule. If the entry angle is too steep, G-forces could injure the crew. Too shallow, and the capsule bounces off the atmosphere like a stone skipping on water.")
@@ -1397,7 +1413,7 @@ elif page == "Gaganyaan Re-entry":
             font=dict(color=CHART_TITLE, family='Archivo', size=12)),
             xaxis_title="Time (s)", yaxis_title="G-force")
         plotly_layout(fig_gf, height=380)
-        st.plotly_chart(fig_gf, use_container_width=True)
+        show_chart(fig_gf)
         with st.expander("About G-force during re-entry"):
             st.markdown(f"Peak G-force: **{max(g_log):.1f}G**. Gaganyaan is designed for max 4G. Apollo astronauts experienced up to 6.5G. The entry angle directly controls peak G: steeper = higher G but shorter duration. Try adjusting the angle slider to see the tradeoff.")
 
@@ -1412,7 +1428,7 @@ elif page == "Gaganyaan Re-entry":
             font=dict(color=CHART_TITLE, family='Archivo', size=12)),
             xaxis_title="Time (s)", yaxis_title="Temperature (°C)")
         plotly_layout(fig_temp, height=380)
-        st.plotly_chart(fig_temp, use_container_width=True)
+        show_chart(fig_temp)
         with st.expander("About heat shield temperature"):
             st.markdown(f"Peak temperature: **{max(temp_log):.0f}°C**. The Gaganyaan heat shield uses carbon-phenolic ablative material that can withstand up to ~2000°C. The surface material chars and vaporises, carrying heat away. The stagnation point (very tip of the shield) gets hottest because air compresses there the most.")
 
@@ -1492,8 +1508,8 @@ elif page == "Compare Platforms":
         title=dict(text="Head to Head Comparison", font=dict(color=CHART_TITLE, family='Archivo', size=14)),
         legend=dict(font=dict(color=MUTED)))
     plotly_layout(fig_comp, height=400)
-    fig_comp.update_layout(margin=dict(l=160))
-    st.plotly_chart(fig_comp, use_container_width=True)
+    fig_comp.update_layout(xaxis=dict(range=[-118, 118]))
+    show_chart(fig_comp)
 
     st.markdown("---")
     st.markdown('<p class="section-header">Speed Comparison</p>', unsafe_allow_html=True)
@@ -1508,7 +1524,7 @@ elif page == "Compare Platforms":
         font=dict(color=CHART_TITLE, family='Archivo', size=13)),
         yaxis_title="Speed (m/s)", xaxis=dict(tickangle=-30))
     plotly_layout(fig_speed, height=400)
-    st.plotly_chart(fig_speed, use_container_width=True)
+    show_chart(fig_speed)
 
 
 # ================================================================
@@ -1544,6 +1560,7 @@ elif page == "Satellite Orbit Visualizer":
     </div>
     """, unsafe_allow_html=True)
 
+    hangar("satellite", "Earth observation satellite", "Generic model, drag to rotate")
     st.markdown('<p class="section-header">Satellite Orbit Visualizer</p>', unsafe_allow_html=True)
     with st.expander("About orbital mechanics"):
         st.markdown("Every satellite follows Kepler's laws: its speed and period depend only on altitude. Lower = faster. At 35,786 km (GEO), the period is exactly 24 hours, so the satellite appears stationary over one spot. Most Earth observation satellites orbit at 400-800 km in sun-synchronous orbits to image the same spot at the same local time each day.")
@@ -1590,9 +1607,9 @@ elif page == "Satellite Orbit Visualizer":
             title=dict(text=f"Ground Track ({n_orbits} orbit{'s' if n_orbits > 1 else ''})",
                 font=dict(color=CHART_TITLE, family='Archivo', size=13)),
             xaxis=dict(title="Longitude (°)", range=[-180, 180]),
-            yaxis=dict(title="Latitude (°)", range=[-90, 90], scaleanchor='x'))
+            yaxis=dict(title="Latitude (°)", range=[-90, 90], scaleanchor='x', constrain='domain'))
         plotly_layout(fig_gt, height=450)
-        st.plotly_chart(fig_gt, use_container_width=True)
+        show_chart(fig_gt)
         with st.expander("Reading the ground track"):
             st.markdown(f"The sinusoidal pattern comes from the satellite's inclined orbit projected onto a flat map. The maximum latitude reached = inclination ({inclination}°). Earth rotates underneath, so each pass shifts westward. GEO satellites trace a single dot since they match Earth's rotation.")
 
@@ -1613,7 +1630,7 @@ elif page == "Satellite Orbit Visualizer":
             font=dict(color=CHART_TITLE, family='Archivo', size=13)),
             yaxis=dict(type='log', title='Altitude (km, log)'), xaxis=dict(tickangle=-30))
         plotly_layout(fig_ctx, height=450)
-        st.plotly_chart(fig_ctx, use_container_width=True)
+        show_chart(fig_ctx)
 
     st.markdown("---")
     st.markdown('<p class="section-header">Indian Satellite Orbits</p>', unsafe_allow_html=True)
@@ -1712,7 +1729,7 @@ elif page == "Mission Challenge Lab":
             fig_orb.update_layout(title=dict(text="Orbital View", font=dict(color=CHART_TITLE, family='Archivo', size=13)),
                 xaxis=dict(scaleanchor='y'), yaxis=dict(constrain='domain'))
             plotly_layout(fig_orb, height=420)
-            st.plotly_chart(fig_orb, use_container_width=True)
+            show_chart(fig_orb)
 
         with st.expander("Physics: How Hohmann transfers work"):
             st.markdown(f"A Hohmann transfer is the most fuel-efficient way to move between two circular orbits. You burn prograde (forward) at the parking orbit to enter an elliptical transfer orbit whose apogee touches the target altitude. The delta-v needed comes from the vis-viva equation: v = sqrt(GM(2/r - 1/a)). For your target of {target_alt:,} km, the transfer semi-major axis is {a_transfer/1e3:,.0f} km, requiring a burn of {dv_needed:.0f} m/s at perigee.")
@@ -1774,7 +1791,7 @@ elif page == "Mission Challenge Lab":
             fig_re.update_layout(title=dict(text="G-Force vs Entry Angle", font=dict(color=CHART_TITLE, family='Archivo', size=13)),
                 xaxis=dict(title="Entry Angle (°)"), yaxis=dict(title="Peak G-Force"))
             plotly_layout(fig_re, height=420)
-            st.plotly_chart(fig_re, use_container_width=True)
+            show_chart(fig_re)
 
         with st.expander("Physics: The re-entry corridor"):
             st.markdown(f"Returning spacecraft must thread a narrow corridor. Below ~1.5°, the capsule grazes the atmosphere and skips back into space with no fuel to return. Above ~7°, deceleration crushes the crew. The sweet spot for Gaganyaan is around 2° to 5°. The Sutton-Graves model estimates stagnation heating: T = k * sqrt(rho/r_nose) * v^3. At {v_entry} m/s, the heat shield surface hits {stag_temp_c:,.0f}°C. The ablative shield chars and vaporizes, carrying heat away from the crew cabin.")
@@ -1833,7 +1850,7 @@ elif page == "Mission Challenge Lab":
             fig_st.update_layout(title=dict(text="Detection Range vs RCS", font=dict(color=CHART_TITLE, family='Archivo', size=13)),
                 xaxis=dict(title="RCS (m², log scale)", type="log"), yaxis=dict(title="Detection Range (km)"))
             plotly_layout(fig_st, height=420)
-            st.plotly_chart(fig_st, use_container_width=True)
+            show_chart(fig_st)
 
         with st.expander("Physics: The radar equation"):
             st.markdown(f"Detection range scales with the 4th root of RCS: R = (Pt * G² * lambda² * sigma / ((4pi)^3 * Pmin))^(1/4). This means reducing RCS by 16x only halves the detection range. But at low altitude, the radar horizon (R_h = 4.12 * (sqrt(h_radar) + sqrt(h_target))) becomes the hard limit. Flying at {flight_alt}m, the horizon is {R_horizon:.0f} km. AMCA at 0.1 m² vs Su-30MKI at 10 m² changes detection range by a factor of (10/0.1)^0.25 = 3.16x.")
@@ -1919,7 +1936,7 @@ elif page == "Mission Challenge Lab":
             fig_rk.update_layout(title=dict(text="Delta-V Budget", font=dict(color=CHART_TITLE, family='Archivo', size=13)),
                 yaxis=dict(title="Delta-V (m/s)"), showlegend=False)
             plotly_layout(fig_rk, height=420)
-            st.plotly_chart(fig_rk, use_container_width=True)
+            show_chart(fig_rk)
 
         with st.expander("Physics: Tsiolkovsky rocket equation"):
             st.markdown(f"delta-v = Ve * ln(m_wet / m_dry), where Ve = Isp * g. Each stage is calculated independently: Stage 1 carries everything above it as payload. This is why staging exists. Dropping empty tanks means Stage 2 starts with a much better mass ratio. Your Stage 1 mass ratio (fuel/structure): {mass_ratio_1:.1f}. Stage 2: {mass_ratio_2:.1f}. Real rockets aim for 8 to 12. PSLV uses solid (Isp 269s) for Stage 1 and liquid/cryo for upper stages, trading raw thrust for efficiency as the vehicle climbs.")
@@ -2014,7 +2031,7 @@ elif page == "Mission Challenge Lab":
             fig_int.update_layout(title=dict(text="Intercept Trajectory", font=dict(color=CHART_TITLE, family='Archivo', size=13)),
                 xaxis=dict(title="Range (km)"), yaxis=dict(title="Altitude (km)", scaleanchor='x'))
             plotly_layout(fig_int, height=420)
-            st.plotly_chart(fig_int, use_container_width=True)
+            show_chart(fig_int)
 
         with st.expander("Physics: Proportional navigation"):
             st.markdown(f"Proportional navigation steers the missile so its heading rate is proportional to the line-of-sight rate to the target. Instead of pointing directly at the target (pursuit), PN leads the target, flying to where it will be. The key factor is speed ratio: the missile must be significantly faster than the target. Akash at Mach 2.9 ({AKASH_SPEED*3.6:.0f} km/h) has a {speed_ratio:.1f}x advantage over your target at {target_speed_kmh} km/h. A ratio above 1.5x gives reliable intercepts. Below 1.0x, intercept is mathematically impossible in a tail chase.")
@@ -2115,6 +2132,8 @@ elif page == "Live Satellite Tracker":
     </div>
     """, unsafe_allow_html=True)
 
+    hangar("globe", "Indian satellites", "Orange: low orbit. Violet: medium. Green: geostationary. Heights compressed to fit.",
+        sats=[{"name": p["name"], "lat": float(p["lat"]), "lon": float(p["lon"]), "alt": float(p["alt"]), "type": p["orbit_type"]} for p in filtered])
     st.markdown('<p class="section-header">Live Satellite Tracker</p>', unsafe_allow_html=True)
     if is_live:
         st.markdown(f'<div class="alert-box alert-info">LIVE positions from CelesTrak TLE data, propagated using SGP4. Page auto-refreshes every {refresh_interval}s. TLE data updates hourly.</div>', unsafe_allow_html=True)
@@ -2190,7 +2209,7 @@ elif page == "Live Satellite Tracker":
             paper_bgcolor=CHART_BG,
             height=550,
         )
-        st.plotly_chart(fig_map, use_container_width=True)
+        show_chart(fig_map)
 
         st.markdown("---")
         col1, col2 = st.columns(2)
@@ -2213,7 +2232,7 @@ elif page == "Live Satellite Tracker":
                 legend=dict(font=dict(color=TEXT, family='Rajdhani', size=12)),
             )
             plotly_layout(fig_pie, height=380)
-            st.plotly_chart(fig_pie, use_container_width=True)
+            show_chart(fig_pie)
 
         with col2:
             st.markdown('<p class="section-header">Speed vs Altitude</p>', unsafe_allow_html=True)
@@ -2223,18 +2242,10 @@ elif page == "Live Satellite Tracker":
                 fig_sv.add_trace(go.Scatter(
                     x=[p["alt"] for p in non_deep],
                     y=[p["speed"] for p in non_deep],
-                    mode='markers+text',
-                    text=[p["name"][:12] for p in non_deep],
-                    textposition='top center',
-                    textfont=dict(size=8, color=MUTED, family='JetBrains Mono'),
+                    mode='markers', name='Satellites',
                     marker=dict(
                         size=10,
-                        color=[p["alt"] for p in non_deep],
-                        colorscale=[[0, ACCENT], [1, GREEN]],
-                        showscale=True,
-                        colorbar=dict(title=dict(text="Alt (km)", font=dict(color=MUTED, size=10)),
-                            tickfont=dict(color=MUTED, size=9)),
-                        line=dict(width=1, color="white")
+                        color=ACCENT
                     ),
                     hovertext=[f"{p['name']}<br>{p['alt']:.0f} km<br>{p['speed']:.1f} km/s" for p in non_deep],
                     hoverinfo='text'
@@ -2254,7 +2265,7 @@ elif page == "Live Satellite Tracker":
                     yaxis=dict(title="Speed (km/s)"),
                 )
                 plotly_layout(fig_sv, height=380)
-                st.plotly_chart(fig_sv, use_container_width=True)
+                show_chart(fig_sv)
 
         st.markdown("---")
         st.markdown('<p class="section-header">Satellite Details</p>', unsafe_allow_html=True)

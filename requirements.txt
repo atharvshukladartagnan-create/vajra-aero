@@ -3,3 +3,4 @@ plotly
 numpy
 sgp4
 streamlit-autorefresh
+pandas

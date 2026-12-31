@@ -7,24 +7,15 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { MODELS } from './models.js';
+import { World, NOISE, globe, onGlobe } from './scenes.js';
+MODELS.globe = globe;
 
 const send = (type, data = {}) => window.parent.postMessage({ isStreamlitMessage: true, type, ...data }, '*');
 const $ = (id) => document.getElementById(id);
-const HEIGHT = 560, SHUTTER = 1 / 40;
+const HEIGHT = 680, SHUTTER = 1 / 40;
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const state = { model: null, mach: 0.8, motion: false, blur: !reduced, spin: !reduced, mirror: true };
 let app = null;
-
-function studioEnvironment(renderer) {
-  const s = new THREE.Scene();
-  s.add(new THREE.Mesh(new THREE.SphereGeometry(50, 32, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, vertexShader: 'varying vec3 p;void main(){p=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying vec3 p;void main(){float h=normalize(p).y;vec3 c=mix(vec3(.05,.07,.1),vec3(.1,.15,.24),smoothstep(-.1,.7,h));c+=vec3(.5,.26,.1)*exp(-pow((h-.02)*9.,2.))*.5;gl_FragColor=vec4(c,1.);}' })));
-  const panel = (w, h, x, y, z, c, i) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(i), side: THREE.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0, 0); s.add(m); };
-  for (const z of [-9, 0, 9]) panel(34, 2.2, 0, 17, z, 0xf3f7ff, 11);
-  panel(5, 13, 23, 7, 13, 0xffd2a0, 7); panel(4, 14, -23, 7, 12, 0xbcd6ff, 6); panel(26, 3.2, 0, 7, -24, 0xffffff, 5); panel(3, 12, 20, 6, -16, 0x9cc2ff, 5);
-  const g = new THREE.PMREMGenerator(renderer), t = g.fromScene(s, 0.012).texture; g.dispose(); return t;
-}
-
-const NOISE = 'float h21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}float fbm(vec2 p){float a=.5,s=0.;for(int i=0;i<4;i++){s+=a*vn(p);p*=2.03;a*=.5;}return s;}';
 
 // Planar mirror floor. The scene is rendered again from the mirrored camera, then
 // blended by Fresnel with a wet tarmac roughness mask. Tarmac detail is box filtered
@@ -51,7 +42,7 @@ const floorShader = {
     float ripple=(vn(vW.xz*7.+uShift)-.5)*.0035*(1.-wet*.7);
     for(int i=0;i<12;i++){float a=float(i)*2.39996,r=sqrt((float(i)+.5)/12.)*rad;refl+=min(texture2D(tDiffuse,uv+ripple+vec2(cos(a),sin(a)*1.7)*r*uTexel).rgb,vec3(6.));}
     refl/=12.;
-    vec3 c=acc+refl*uMirror*clamp(fr+.13+.2*wet,0.,.92)*mix(.62,1.,wet);
+    vec3 c=acc+refl*uMirror*clamp(fr*.8+.07+.15*wet,0.,.85)*mix(.4,1.,wet);
     float d=length(vW.xz);float a=(1.-smoothstep(40.,170.,d))*uFade;
     gl_FragColor=vec4(c,a);
   }`,
@@ -125,16 +116,14 @@ class Hangar {
     r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
     r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 0.92;
     root.appendChild(r.domElement);
-    this.scene = new THREE.Scene(); this.scene.environment = studioEnvironment(r); this.scene.environmentIntensity = 0.95;
+    this.scene = new THREE.Scene();
     this.cam = new THREE.PerspectiveCamera(32, 2, 0.1, 400);
     this.ctl = new OrbitControls(this.cam, r.domElement);
     Object.assign(this.ctl, { enableDamping: true, dampingFactor: 0.06, enablePan: false, maxPolarAngle: 1.53, autoRotateSpeed: 0.55, enableZoom: true, zoomSpeed: 0.6 });
     const key = this.key = new THREE.DirectionalLight(0xffecd2, 1.9); key.position.set(9, 17, 10); key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.radius = 5; key.shadow.normalBias = 0.03; key.shadow.bias = -0.0003;
     Object.assign(key.shadow.camera, { left: -11, right: 11, top: 12, bottom: -11, near: 1, far: 45 });
-    const rim = new THREE.DirectionalLight(0x8fb8ff, 0.55); rim.position.set(-12, 7, -14); this.scene.add(key, rim);
-    this.scene.add(this.sky = new THREE.Mesh(new THREE.SphereGeometry(180, 48, 24), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false,
-      vertexShader: 'varying vec3 p;void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-      fragmentShader: 'varying vec3 p;void main(){float h=normalize(p).y;vec3 c=mix(vec3(.014,.022,.036),vec3(.003,.006,.013),smoothstep(0.,.5,abs(h)));c+=vec3(.16,.075,.025)*exp(-pow((h+.01)*15.,2.))*.42;gl_FragColor=vec4(c,1.);}' })));
+    const rim = new THREE.DirectionalLight(0x8fb8ff, 0.55); rim.position.set(-12, 7, -14); this.rim = rim; this.scene.add(key, rim);
+    this.world = new World(this, this.scene); this.sky = this.world.sky;
     this.floor = new Reflector(new THREE.PlaneGeometry(420, 420), { textureWidth: 1024, textureHeight: 560, clipBias: 0.002, multisample: 4, shader: floorShader });
     this.floor.rotation.x = -Math.PI / 2; this.floor.material.transparent = true; this.floor.userData.fx = true; this.floor.renderOrder = -3; this.scene.add(this.floor);
     this.fu = this.floor.material.uniforms;
@@ -159,31 +148,32 @@ class Hangar {
     this.dpr = Math.min(devicePixelRatio || 1, 2); this.t = 0; this.shift = 0; this.speed = 0; this.alt = 0; this.pvp = new THREE.Matrix4(); this.slow = 0; this.visible = true;
     new ResizeObserver(() => this.resize()).observe(root); this.root = root; this.resize();
     new IntersectionObserver((e) => { this.visible = e[0].isIntersecting; }).observe(root);
-    this.ctl.addEventListener('start', () => { state.spin = false; ui(); });
+    this.ctl.addEventListener('start', () => { state.spin = false; this.intro = 1; ui(); });
     this.last = performance.now(); r.setAnimationLoop((n) => this.frame(n));
   }
   resize() {
     const w = this.root.clientWidth || 800, h = this.root.clientHeight || HEIGHT;
     this.r.setPixelRatio(this.dpr); this.r.setSize(w, h); this.composer.setPixelRatio(this.dpr); this.composer.setSize(w, h);
     this.velRT.setSize(Math.ceil(w * this.dpr / 2), Math.ceil(h * this.dpr / 2));
-    this.cam.aspect = w / h; this.cam.updateProjectionMatrix();
+    this.cam.setViewOffset(w, h, 0, h * (this.m?.kind === 'rocket' ? 0.015 : this.m?.kind === 'lander' ? 0.07 : 0.04), w, h); this.cam.aspect = w / h; this.cam.updateProjectionMatrix();
     if (this.m) this.frameModel(this.aspectWas && Math.abs(this.aspectWas - this.cam.aspect) > 0.25); this.aspectWas = this.cam.aspect;
   }
   load(name) {
     if (this.m) { this.scene.remove(this.rig); this.rig.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) { for (const k of ['map', 'normalMap', 'roughnessMap']) o.material[k]?.dispose(); o.material.dispose(); } }); }
     const m = this.m = MODELS[name](), rig = this.rig = new THREE.Group(); rig.add(m.group);
     this.plumes = m.plumes.map(p => { const o = plume(p, m.kind); rig.add(o); return o; });
-    this.scene.add(rig); this.alt = m.ground; rig.position.y = m.ground;
+    this.scene.add(rig); this.world.set(m.kind); this.resize(); if (m.sats && state.sats) m.sats(state.sats); this.alt = m.ground; rig.position.y = m.ground;
     this.fu.uRunway.value = m.kind === 'jet' ? 1 : 0; this.ctl.autoRotate = state.spin; this.frameModel(true);
   }
   frameModel(reset) {
     if (!reset) return;
-    const k = this.m.kind, tall = k === 'rocket', wide = Math.max(1, 1.75 / this.cam.aspect);
-    const v = { jet: [0.86, 0.3, 0.95], rocket: [0.62, 0.05, 1], lander: [0.75, 0.33, 1.05], capsule: [0.3, 0.14, 1], satellite: [0.95, 0.12, 0.62] }[k];
-    const d = (tall ? 18.4 : this.m.length * 1.14 + 3.4) * (tall ? 1 : wide);
-    this.ctl.target.set(0, tall ? 5.1 : k === 'jet' ? 1.55 : this.m.ground * 0.82, 0);
+    const k = this.m.kind, tall = k === 'rocket', wide = Math.pow(Math.max(1, 1.75 / this.cam.aspect), 0.72);
+    const v = { jet: [0.98, 0.13, 0.8], rocket: [0.55, -0.02, 1], lander: [0.72, 0.17, 1.05], capsule: [0.3, 0.3, 1], satellite: [0.95, 0.3, 0.9], globe: onGlobe(17, 84).toArray() }[k];
+    const d = (tall ? 19.6 : this.m.length * (k === 'lander' ? 1.3 : 1.14) + 3.4) * (tall ? 1 : wide);
+    this.ctl.target.set(0, tall ? 5.0 : k === 'jet' ? 1.9 : k === 'lander' ? 2.2 : this.m.ground * 0.9, 0);
     this.cam.position.set(v[0], v[1], v[2]).normalize().multiplyScalar(d).add(this.ctl.target);
-    this.ctl.minDistance = d * 0.35; this.ctl.maxDistance = d * 1.7; this.ctl.update();
+    this.ctl.minDistance = d * 0.35; this.ctl.maxDistance = d * 1.7; this.ctl.maxPolarAngle = this.world.wet ? 1.555 : k === 'lander' ? 1.5 : 3; this.ctl.update();
+    this.intro = reduced ? 1 : 0; this.shot = this.cam.position.clone().sub(this.ctl.target);
   }
   frame(now) {
     const raw = (now - this.last) / 1000; this.last = now;
@@ -194,7 +184,7 @@ class Hangar {
     if (this.slow > 45 && this.dpr > 0.75) { this.dpr = Math.max(0.75, this.dpr - 0.25); this.slow = 0; this.resize(); }
     const m = this.m, jet = m.kind === 'jet', rocket = m.kind === 'rocket', T = this.t;
     const want = state.motion ? (jet ? 40 + state.mach * 190 : rocket ? 150 : m.kind === 'capsule' ? 210 : 0) : 0;
-    const e = 1 - Math.exp(-dt * 1.6); this.speed += (want - this.speed) * e;
+    const e = 1 - Math.exp(-dt * (this.m.kind === 'rocket' ? 0.75 : 1.6)); this.speed += (want - this.speed) * e;
     const go = state.motion ? 1 : 0; this.pow = (this.pow || 0) + (go - (this.pow || 0)) * e;
     this.shift += this.speed * dt; const smear = state.blur ? this.speed * SHUTTER : 0;
     this.alt += ((state.motion ? m.fly : m.ground) - this.alt) * e;
@@ -202,10 +192,13 @@ class Hangar {
     rig.rotation.set(jet ? this.pow * Math.sin(T * 0.9) * 0.022 : 0, 0, jet ? this.pow * 0.035 : 0);
     if (m.kind === 'satellite') rig.rotation.y = T * 0.05 * (state.spin ? 1 : 0);
     if (m.legs) { m.legs.visible = this.pow < 0.55; m.legs.position.y = Math.min(0.9, this.pow * 1.5); }
-    this.ctl.autoRotate = state.spin; this.ctl.update();
+    // Opening move: the camera sweeps in, then hands over to the turntable.
+    if (this.intro < 1) { this.intro = Math.min(1, this.intro + dt / 3.2); const k = Math.pow(1 - this.intro, 3); this.cam.position.copy(this.shot).applyAxisAngle(this.cam.up, k * 0.95).multiplyScalar(1 + k * 0.55).add(this.ctl.target); }
+    this.ctl.autoRotate = state.spin && this.intro >= 1; this.ctl.update();
     const drop = rocket || m.kind === 'capsule' ? this.pow : 0; this.floor.position.y = -drop * 9; this.shadow.position.y = 0.004 - drop * 9; this.tower.visible = rocket && drop < 0.8; this.tower.position.y = -drop * 26;
     Object.assign(this.fu.uShift, { value: jet ? this.shift % 3600 : 0 }); this.fu.uSmear.value = jet ? smear : 0; this.fu.uFade.value = Math.max(0, 1 - drop * 1.25); this.fu.uMirror.value = state.mirror ? 1 : 0;
-    this.floor.visible = this.shadow.visible = this.fu.uFade.value > 0.01;
+    this.floor.visible = this.shadow.visible = this.world.wet && this.fu.uFade.value > 0.01;
+    this.world.update(T, this.pow, drop, this.cam, this.dpr, this.root.clientHeight || HEIGHT);
     this.stream(jet, smear);
     const heat = jet ? this.pow * Math.min(1, 0.35 + state.mach * 0.6) : this.pow;
     for (const p of this.plumes) { p.visible = heat > 0.02; p.material.uniforms.uP.value = heat; p.material.uniforms.uT.value = T; p.scale.y = 0.25 + 0.75 * heat * (0.97 + 0.03 * Math.sin(T * 60)); }
@@ -218,7 +211,7 @@ class Hangar {
     const vp = new THREE.Matrix4().multiplyMatrices(this.cam.projectionMatrix, this.cam.matrixWorldInverse);
     if (state.blur) {
       const U = this.vel.uniforms; U.cVP.value.copy(vp); U.pVP.value.copy(this.pvp); const hid = [];
-      this.scene.traverse(o => { if (!o.isMesh) return; if (o.userData.fx || o === this.sky) { if (o.visible) { o.visible = false; hid.push(o); } return; }
+      this.scene.traverse(o => { if (o.isPoints || o.isSprite || o.isLine) { if (o.visible) { o.visible = false; hid.push(o); } return; } if (!o.isMesh) return; if (o.userData.fx || o === this.sky) { if (o.visible) { o.visible = false; hid.push(o); } return; }
         if (!o.userData.prev) { o.userData.prev = o.matrixWorld.clone(); o.onBeforeRender = (r, s, c, g, mat) => { if (mat === this.vel) { mat.uniforms.pM.value.copy(o.userData.prev); mat.uniformsNeedUpdate = true; } }; } });
       this.scene.overrideMaterial = this.vel; const sm = this.r.shadowMap.autoUpdate; this.r.shadowMap.autoUpdate = false;
       this.r.setRenderTarget(this.velRT); this.r.setClearColor(0, 0); this.r.clear(); this.r.render(this.scene, this.cam); this.r.setRenderTarget(null);
@@ -247,7 +240,7 @@ class Hangar {
       const x = (i - n / 2) * S / 1 - (this.shift % S), f = Math.max(0, 1 - Math.abs(x) / 88);
       M.makeScale(0.075 * f + smear / 2 * f, 0.06 * f, 0.06 * f); M.setPosition(x, 0.13, s ? 9.9 : -9.9); this.lights.setMatrixAt(i * 2 + s, M); }
       this.lights.material.color.setRGB(5, 3.1, 1.5).multiplyScalar(1 / (1 + smear * 0.55)); this.lights.instanceMatrix.needsUpdate = true; }
-    const on = this.speed > 8 && this.m.kind !== 'satellite'; this.streaks.visible = on;
+    const on = this.speed > 8 && this.m.kind !== 'satellite'; this.streaks.visible = on && !(this.m.kind === 'rocket' && this.pow < 0.6);
     if (on) { this.seeds.forEach(([u, a, q], i) => {
       const up = this.m.kind === 'capsule' ? 1 : -1, span = 70, k = ((u * span + this.shift * 1.0) % span) - span / 2, L = Math.max(0.15, smear * 0.75), w = 0.011;
       if (jet) { const y = Math.abs(Math.sin(a)) * q + 0.6; M.makeScale(L, w, w); M.setPosition(-k, y, Math.cos(a) * q); }
@@ -256,7 +249,7 @@ class Hangar {
   }
 }
 
-const VERB = { jet: ['Hangar', 'Low pass'], rocket: ['On pad', 'Ascent'], lander: ['Landed', 'Hover'], capsule: ['Display', 'Re-entry'], satellite: ['Display', null] };
+const VERB = { jet: ['Hangar', 'Low pass'], rocket: ['On pad', 'Ascent'], lander: ['Landed', 'Hover'], capsule: ['Display', 'Re-entry'], satellite: ['In orbit', null], globe: ['Globe', null] };
 function ui() {
   const k = app?.m?.kind; if (!k) return;
   $('still').textContent = VERB[k][0]; $('move').textContent = VERB[k][1] || ''; $('move').hidden = !VERB[k][1];
@@ -266,6 +259,7 @@ function ui() {
 function apply(a) {
   if (!app) return;
   if (a.model && a.model !== state.model) { state.model = a.model; state.motion = !!a.motion; app.speed = 0; app.pow = 0; app.load(a.model); $('title').textContent = a.title || ''; $('sub').textContent = a.subtitle || ''; }
+  if (a.sats) { state.sats = a.sats; app.m?.sats?.(a.sats); }
   if (typeof a.mach === 'number') state.mach = a.mach;
   ui();
 }
