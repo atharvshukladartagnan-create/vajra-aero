@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VAJRA Hangar</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:#05090f;color:#eef2f7;font-family:Archivo,"Segoe UI",system-ui,sans-serif;overflow:hidden}
+#stage{position:absolute;inset:0;height:560px}canvas{display:block;touch-action:pan-y;cursor:grab}canvas:active{cursor:grabbing}
+#head{position:absolute;left:24px;top:20px;pointer-events:none;max-width:60%}
+#title{font-size:22px;font-weight:700;letter-spacing:-.01em}#sub{font-size:13px;color:#a9b6c7;margin-top:3px}
+#bar{position:absolute;left:24px;right:24px;top:508px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#bar[hidden],button[hidden],#fail[hidden]{display:none}
+.seg{display:flex;background:rgba(8,14,23,.78);border:1px solid rgba(255,255,255,.14);border-radius:8px;padding:3px}
+button{font:600 13px/1 inherit;font-family:inherit;color:#c3cedb;background:none;border:0;border-radius:6px;padding:9px 13px;cursor:pointer}
+button:hover{color:#fff}button:focus-visible{outline:2px solid #ff9933;outline-offset:1px}
+.seg button[aria-pressed=true]{background:#ff9933;color:#14100a}
+.opt{margin-left:auto}.opt button[aria-pressed=true]{background:rgba(255,255,255,.13);color:#fff}
+#fail{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:#a9b6c7;padding:40px}
+@media(max-width:620px){#head{left:14px;top:14px}#title{font-size:18px}#bar{left:10px;right:10px;top:462px;gap:6px}.opt{margin-left:0}button{padding:9px 10px;font-size:12px}}
+</style></head><body>
+<div id="stage"></div>
+<div id="head"><div id="title"></div><div id="sub"></div></div>
+<div id="bar"><div class="seg"><button id="still"></button><button id="move"></button></div>
+<div class="seg opt"><button id="spin">Turntable</button><button id="blur">Motion blur</button><button id="mirror">Reflections</button><button id="reset">Reset view</button></div></div>
+<div id="fail" hidden>3D view needs WebGL, which this browser has switched off. Everything else on the page still works.</div>
+<script src="hangar.js"></script></body></html>

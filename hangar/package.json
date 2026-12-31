@@ -1,0 +1,14 @@
+{
+  "name": "vajra-hangar",
+  "private": true,
+  "version": "1.0.0",
+  "description": "3D viewer used by the VAJRA Streamlit app",
+  "type": "module",
+  "scripts": {
+    "build": "esbuild src/main.js --bundle --minify --format=iife --legal-comments=eof --outfile=dist/hangar.js"
+  },
+  "devDependencies": {
+    "esbuild": "^0.24.0",
+    "three": "0.170.0"
+  }
+}
