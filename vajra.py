@@ -213,7 +213,7 @@ st.markdown('<div class="brand"><h1 class="hud-title">VAJRA</h1><p class="hud-su
 # --- SIDEBAR NAVIGATION ---
 st.sidebar.markdown('<p class="section-header">Navigate</p>', unsafe_allow_html=True)
 
-category = st.sidebar.selectbox("Category", ["Defence", "ISRO", "Private Space", "Explore", "About"], label_visibility="collapsed")
+category = st.sidebar.selectbox("Category", ["Defence", "ISRO", "Private Space", "Explore", "About"], label_visibility="collapsed", filter_mode=None)
 
 if category == "Defence":
     page = st.sidebar.radio("Platform", ["HAL Tejas Mk1A", "BrahMos Missile", "AMCA Stealth Fighter", "Akash Missile"], label_visibility="collapsed")
