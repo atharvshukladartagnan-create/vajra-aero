@@ -35,7 +35,15 @@ Fly the **Tejas** through its Mach envelope and watch the shockwave cone form. L
 
 Twelve pages open with a real-time 3D model in its own setting: jets on a wet runway at sunset, BrahMos skimming the sea, Akash on its triple launcher, rockets on a floodlit pad, the Vikram lander on the Moon, Gaganyaan and a satellite above Earth. The satellite tracker has a live globe. Clear coat paint, planar reflections and motion blur, all in the browser.
 
+The vehicle's name stands in the scene behind it and is blown away when you press the big button.
+
 To change it: edit `hangar/src`, then run `npm ci && npm run build` in `hangar`. The built files in `hangar/dist` are what the app loads.
+
+## Interface
+
+The saffron button at the top right opens the full-screen menu. Controls opens the sliders for the page you are on. The code is in `ui/`: `shell.js` and `shell.css` are the top bar, menu and page curtain, and `page.css` styles everything under the 3D view. People who ask their device for less motion get instant changes instead of animations.
+
+Type is set in Archivo by Omnibus-Type, under the SIL Open Font License (`hangar/assets/fonts/OFL.txt`).
 
 ## Features
 
@@ -116,6 +124,7 @@ Every simulation uses published equations from aerospace engineering. Nothing is
 |-----------|------|
 | **Python** | Core language |
 | **Streamlit** | Web framework + deployment |
+| **Three.js** | Real-time 3D scenes |
 | **Plotly** | Interactive 2D/3D data visualization |
 | **NumPy** | Physics computations |
 | **SGP4** | Satellite orbit propagation |

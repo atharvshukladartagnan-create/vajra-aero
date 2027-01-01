@@ -1,4 +1,5 @@
 """Shared visuals for VAJRA: the 3D hangar viewer and one house style for every chart."""
+import base64
 from pathlib import Path
 
 import numpy as np
@@ -10,23 +11,70 @@ import streamlit.components.v1 as components
 _DIST = Path(__file__).parent / "hangar" / "dist"
 _viewer = components.declare_component("vajra_hangar", path=str(_DIST)) if (_DIST / "hangar.js").exists() else None
 
-SURFACE = "#0b1626"
-INK, INK_2 = "#eef3f8", "#a9b8cb"
-GRID = "rgba(169,184,203,0.10)"
+_shell = st.components.v2.component("vajra_shell", css=(Path(__file__).parent / "ui" / "shell.css").read_text(encoding="utf-8"),
+                                    js=(Path(__file__).parent / "ui" / "shell.js").read_text(encoding="utf-8"), isolate_styles=False)
+
+SURFACE = "#111417"
+INK, INK_2 = "#f6f1e7", "#b3aea3"
+GRID = "rgba(246,241,231,0.10)"
 # Page accents are tuned for text. Marks use these steps, which were checked for
 # colour-blind separation and contrast against SURFACE.
 _MARKS = {
     "#ff9933": "#e07b1f", "#4ade80": "#1fa574", "#fbbf24": "#9085e9", "#60a5fa": "#3b8fe8",
     "rgba(255,153,51,": "rgba(224,123,31,", "rgba(74,222,128,": "rgba(31,165,116,",
-    "rgba(255,255,255,0.15)": "#33445c", "rgba(255,255,255,0.2)": "#33445c",
+    "rgba(255,255,255,0.15)": "#4a4740", "rgba(255,255,255,0.2)": "#4a4740",
 }
+
+
+_WORDS = {"tejas": "TEJAS", "amca": "AMCA", "brahmos": "BRAHMOS", "akash": "AKASH", "lander": "VIKRAM", "capsule": "GAGANYAAN",
+          "pslv": "PSLV", "lvm3": "LVM3", "agnibaan": "AGNIBAAN", "vikram1": "VIKRAM-1", "satellite": "ORBIT"}
+
+# Menu: group -> (page, label, curtain word, photo, has 3D stage)
+_MENU = {
+    "Defence": [("HAL Tejas Mk1A", "Tejas", "TEJAS", "tejas", 1), ("BrahMos Missile", "BrahMos", "BRAHMOS", "brahmos", 1),
+                ("AMCA Stealth Fighter", "AMCA", "AMCA", "amca", 1), ("Akash Missile", "Akash", "AKASH", "akash", 1)],
+    "ISRO": [("Chandrayaan 3", "Chandrayaan 3", "MOON", "lander", 1), ("Gaganyaan Re-entry", "Gaganyaan", "GAGANYAAN", "capsule", 1),
+             ("PSLV-XL", "PSLV-XL", "PSLV", "pslv", 1), ("GSLV Mk III (LVM3)", "LVM3", "LVM3", "lvm3", 1),
+             ("Live Satellite Tracker", "Live satellites", "LIVE", "globe", 1)],
+    "Private space": [("Agnikul Cosmos — Agnibaan", "Agnibaan", "AGNIBAAN", "agnibaan", 1), ("Skyroot — Vikram-1", "Vikram-1", "VIKRAM-1", "vikram1", 1)],
+    "Explore": [("Compare Platforms", "Compare", "COMPARE", "amca", 0), ("Satellite Orbit Visualizer", "Orbit lab", "ORBIT", "satellite", 1),
+                ("Mission Challenge Lab", "Mission lab", "MISSION", "capsule", 0), ("About VAJRA", "About", "ABOUT", "tejas", 0)],
+}
+_PAGES = [item[0] for items in _MENU.values() for item in items]
+_NO_CONTROLS = {"Compare Platforms", "Mission Challenge Lab", "About VAJRA"}
+
+
+def _read(name):
+    return (Path(__file__).parent / "ui" / name).read_text(encoding="utf-8")
+
+
+def _face(family, file, weight):
+    data = base64.b64encode((_DIST / file).read_bytes()).decode()
+    return f'@font-face{{font-family:"{family}";src:url(data:font/woff2;base64,{data}) format("woff2");font-weight:{weight};font-display:swap}}'
+
+
+@st.cache_data(show_spinner=False)
+def _page_css():
+    return "<style>" + _face("Vajra Display", "vajra-display.woff2", "900") + _face("Archivo", "archivo.woff2", "100 900") + _read("page.css") + "</style>"
+
+
+def shell():
+    """Styles, top bar, full-screen menu and page curtain. Returns the page to draw."""
+    st.markdown(_page_css(), unsafe_allow_html=True)
+    page = getattr(st.session_state.get("vajra_shell"), "page", None)
+    page = page if page in _PAGES else _PAGES[0]
+    groups = [{"name": name, "items": [dict(zip(("page", "label", "word", "img", "stage"), item)) for item in items]} for name, items in _MENU.items()]
+    _shell(key="vajra_shell", data={"page": page, "groups": groups, "controls": page not in _NO_CONTROLS}, on_page_change=lambda: None)
+    if page in _NO_CONTROLS:
+        st.markdown('<div class="page-top"></div>', unsafe_allow_html=True)
+    return page
 
 
 def hangar(model, title, subtitle, mach=None, sats=None):
     """Real-time 3D model: clear coat paint, planar reflections and motion blur."""
     if _viewer is None:
         return
-    args = {"model": model, "title": title, "subtitle": subtitle}
+    args = {"model": model, "title": title, "subtitle": subtitle, "word": _WORDS.get(model, "")}
     if mach is not None:
         args["mach"] = float(mach)
     if sats is not None:
@@ -106,13 +154,13 @@ def _polish(fig):
         margin=dict(l=16, r=24, t=top, b=16), bargap=0.34, barcornerradius=4,
         legend=dict(orientation="h", x=0, xanchor="left", y=-0.13 if low else 1.01, yanchor="top" if low else "bottom", bgcolor="rgba(0,0,0,0)",
                     borderwidth=0, font=dict(color=INK_2, size=12, family="Archivo, sans-serif")),
-        hoverlabel=dict(bgcolor="#16273f", bordercolor="#33496a",
+        hoverlabel=dict(bgcolor="#23272c", bordercolor="#55524b",
                         font=dict(color=INK, size=13, family="Archivo, sans-serif")),
     )
     if has_title:
         fig.update_layout(title=dict(x=0, xref="container", xanchor="left", y=1, yref="container", yanchor="top",
                                      pad=dict(l=18, t=18), font=dict(size=15, color=INK, family="Archivo, sans-serif", weight=700)))
-    axis = dict(gridcolor=GRID, zerolinecolor="rgba(169,184,203,0.22)", zerolinewidth=1, color=INK_2, automargin=True,
+    axis = dict(gridcolor=GRID, zerolinecolor="rgba(246,241,231,0.24)", zerolinewidth=1, color=INK_2, automargin=True,
                 tickfont=dict(size=12, color=INK_2, family="Archivo, sans-serif"), title_font=dict(size=12, color=INK_2), title_standoff=10)
     fig.update_xaxes(**axis)
     fig.update_yaxes(**axis)

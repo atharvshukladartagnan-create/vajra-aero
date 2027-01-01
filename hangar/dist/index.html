@@ -1,25 +1,47 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>VAJRA Hangar</title>
+<link rel="preload" href="vajra-display.woff2" as="font" type="font/woff2" crossorigin>
 <style>
-*{box-sizing:border-box}html,body{margin:0;height:100%;background:#04070c;color:#eef2f7;font-family:Archivo,"Segoe UI",system-ui,sans-serif;overflow:hidden}
-#stage{position:absolute;inset:0;height:680px}canvas{display:block;touch-action:pan-y;cursor:grab}canvas:active{cursor:grabbing}
-#stage:after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,rgba(3,6,12,.34),transparent 24%,transparent 78%,rgba(3,6,12,.6))}
-#head{position:absolute;left:32px;top:28px;pointer-events:none;max-width:72%;text-shadow:0 2px 18px rgba(0,0,0,.55)}
-#title{font-size:clamp(28px,4.6vw,56px);font-weight:800;letter-spacing:-.03em;line-height:1}#sub{font-size:15px;color:#dbe4ee;margin-top:10px;max-width:34ch;line-height:1.4}
-#bar{position:absolute;left:24px;right:24px;bottom:20px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+@font-face{font-family:"Vajra Display";src:url(vajra-display.woff2) format("woff2");font-weight:900;font-display:block}
+@font-face{font-family:Archivo;src:url(archivo.woff2) format("woff2");font-weight:100 900;font-display:swap}
+:root{--saffron:#ff9933;--ink:#0a0b0d;--paper:#f6f1e7;--out:cubic-bezier(.16,1,.3,1);--swing:cubic-bezier(.65,.05,0,1)}
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:#05070b;color:var(--paper);font-family:Archivo,"Segoe UI",system-ui,sans-serif;overflow:hidden}
+#stage{position:absolute;inset:0}canvas{display:block;touch-action:pan-y;cursor:grab}canvas:active{cursor:grabbing}
+#stage:after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,rgba(3,6,12,.38),transparent 20%,transparent 66%,rgba(3,6,12,.72))}
+#fx{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+#bar{position:absolute;left:clamp(16px,3vw,48px);right:clamp(16px,3vw,48px);bottom:clamp(18px,4vh,44px);display:flex;gap:20px 32px;align-items:flex-end;justify-content:space-between;flex-wrap:wrap}
 #bar[hidden],button[hidden],#fail[hidden]{display:none}
-.seg{display:flex;background:rgba(6,11,20,.55);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.16);border-radius:10px;padding:4px}
-button{font:600 13px/1 inherit;font-family:inherit;color:#d5dee9;background:none;border:0;border-radius:7px;padding:11px 15px;cursor:pointer;transition:background .15s,color .15s}
-button:hover{color:#fff}button:focus-visible{outline:2px solid #ff9933;outline-offset:1px}
-.seg button[aria-pressed=true]{background:#ff9933;color:#14100a}
-.opt{margin-left:auto}.opt button[aria-pressed=true]{background:rgba(255,255,255,.17);color:#fff}
-#fail{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:#a9b6c7;padding:40px}
-@media(max-width:620px){#head{left:18px;top:18px;max-width:90%}#sub{font-size:13px;margin-top:6px}#bar{left:10px;right:10px;bottom:12px;gap:6px}.opt{margin-left:0}button{padding:11px 9px;font-size:12px}}
+.mask{display:block;overflow:hidden}.mask>*{display:block;transform:translateY(110%);transition:transform 1.1s var(--out)}.on .mask>*{transform:none}.on .mask:nth-child(2)>*{transition-delay:.12s}
+#title{font-size:clamp(20px,2vw,30px);font-weight:750;letter-spacing:-.015em;line-height:1.15;margin:0}#sub{font-size:15px;color:#d9d6ce;margin:5px 0 0;max-width:46ch;line-height:1.4}
+.act{display:flex;flex-direction:column;gap:18px;align-items:flex-start}
+button{position:relative;overflow:hidden;border:0;cursor:pointer;font-family:inherit;color:inherit;background:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+button:focus-visible{outline:3px solid var(--paper);outline-offset:3px}
+.ink{position:absolute;width:0;height:0;left:50%;top:50%;pointer-events:none}.ink:before{content:"";position:absolute;width:640px;height:640px;left:-320px;top:-320px;border-radius:50%;background:var(--flood);transform:scale(0);transition:transform .7s var(--swing)}
+.roll{position:relative;display:inline-block;overflow:hidden;white-space:nowrap;line-height:1.2;height:1.2em;vertical-align:top}.roll .w{display:inline-block;left:0;top:0;white-space:nowrap}
+.l{display:inline-block;position:relative;transition:transform .5s var(--swing)}.l:after{content:attr(data-c);position:absolute;left:0;top:120%}
+@media(hover:hover){button:hover .l{transform:translateY(-120%)}button:hover .l:nth-child(2){transition-delay:.02s}button:hover .l:nth-child(3){transition-delay:.04s}button:hover .l:nth-child(4){transition-delay:.06s}button:hover .l:nth-child(5){transition-delay:.08s}button:hover .l:nth-child(6){transition-delay:.1s}button:hover .l:nth-child(7){transition-delay:.12s}button:hover .l:nth-child(n+8){transition-delay:.14s}}
+#go{--flood:var(--paper);background:var(--saffron);color:var(--ink);border-radius:12px;height:76px;padding:0 26px 0 30px;display:flex;align-items:center;gap:22px;font:900 clamp(22px,2.1vw,30px)/1 "Vajra Display","Arial Black",sans-serif;letter-spacing:-.01em;transform-origin:50% 60%;opacity:0;translate:0 40px;transition:opacity .5s .25s,translate 1s var(--out) .25s}
+.on #go{opacity:1;translate:0 0}#go[hidden]{display:none}#go.live .ink:before{transform:scale(1.7)}#go>span,#go>svg{position:relative;z-index:1}
+#go svg{width:30px;height:30px;transition:transform .7s var(--swing)}#go.live svg{transform:rotate(-180deg)}@media(hover:hover){#go:hover svg{transform:translateX(7px)}#go.live:hover svg{transform:rotate(-180deg) translateX(7px)}}
+.opt{display:flex;gap:6px;flex-wrap:wrap;opacity:0;translate:0 30px;transition:opacity .5s .4s,translate 1s var(--out) .4s}.on .opt{opacity:1;translate:0 0}
+.opt button{--flood:var(--paper);height:46px;padding:0 16px;border-radius:9px;background:rgba(8,10,14,.62);box-shadow:inset 0 0 0 1.5px rgba(246,241,231,.34);font-size:14px;font-weight:650;transition:color .3s .12s}
+.opt button .roll{z-index:1}.opt button[aria-pressed=true]{color:var(--ink)}.opt button[aria-pressed=true] .ink:before{transform:scale(1)}
+#reset.tap .ink:before{animation:pulse .9s var(--swing)}@keyframes pulse{0%{transform:scale(0);opacity:.9}100%{transform:scale(1);opacity:0}}
+#gauge{position:absolute;right:clamp(16px,3vw,48px);top:clamp(96px,15vh,150px);text-align:right;transform:translateX(120%);transition:transform .9s var(--swing)}#gauge.on{transform:none}
+#gauge b{display:block;font:900 clamp(54px,8.4vw,132px)/.86 "Vajra Display","Arial Black",sans-serif;letter-spacing:-.035em;font-variant-numeric:tabular-nums}#gauge span{font-size:15px;font-weight:650}#gauge i{display:block;height:6px;margin-top:14px;background:var(--saffron);transform:scaleX(0);transform-origin:100% 50%}
+.spark{position:absolute;height:3px;margin-top:-1.5px;background:linear-gradient(90deg,transparent,#ffd9a8 40%,#fff);transform-origin:0 50%;border-radius:2px}
+.ring{position:absolute;width:150vmax;height:150vmax;border-radius:50%;background:radial-gradient(circle,rgba(255,190,110,.0) 30%,rgba(255,170,80,.5) 52%,rgba(255,240,215,.75) 60%,transparent 70%);mix-blend-mode:screen}
+#lid:before,#lid:after{content:"";position:absolute;left:0;right:0;height:9vh;background:#000;transform:scaleY(0)}#lid:before{top:0;transform-origin:50% 0}#lid:after{bottom:0;transform-origin:50% 100%}.hit #lid:before,.hit #lid:after{animation:lid 2.6s var(--swing)}@keyframes lid{0%,100%{transform:scaleY(0)}28%,62%{transform:scaleY(1)}}
+#fail{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:#b9b6ae;padding:40px}
+@media(max-width:700px){#bar{flex-direction:column;align-items:flex-start;gap:14px}#go{height:66px}.opt button{height:42px;padding:0 11px;font-size:13px}#sub{font-size:14px}#gauge{top:92px}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{transition-duration:.01s!important;transition-delay:0s!important;animation:none!important}}
 </style></head><body>
 <div id="stage"></div>
-<div id="head"><div id="title"></div><div id="sub"></div></div>
-<div id="bar"><div class="seg"><button id="still"></button><button id="move"></button></div>
-<div class="seg opt"><button id="spin">Turntable</button><button id="blur">Motion blur</button><button id="mirror">Reflections</button><button id="reset">Reset view</button></div></div>
+<div id="fx"><div id="lid"></div></div>
+<div id="gauge" aria-hidden="true"><b id="mach">0.00</b><span>Mach</span><i id="needle"></i></div>
+<div id="bar"><div class="act"><div><div class="mask"><h1 id="title"></h1></div><div class="mask"><p id="sub"></p></div></div>
+<button id="go" type="button"><i class="ink"></i><span class="roll"></span><svg viewBox="0 0 30 30" fill="none" stroke="currentColor" stroke-width="4" aria-hidden="true"><path d="M2 15h24M16 4l11 11-11 11"/></svg></button></div>
+<div class="opt"><button id="spin" type="button"><i class="ink"></i><span class="roll">Turntable</span></button><button id="blur" type="button"><i class="ink"></i><span class="roll">Motion blur</span></button><button id="mirror" type="button"><i class="ink"></i><span class="roll">Reflections</span></button><button id="reset" type="button"><i class="ink"></i><span class="roll">Reset view</span></button></div></div>
 <div id="fail" hidden>3D view needs WebGL, which this browser has switched off. Everything else on the page still works.</div>
 <script src="hangar.js"></script></body></html>

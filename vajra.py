@@ -8,64 +8,11 @@ from sgp4.api import Satrec, WGS72
 from sgp4.api import jday
 from streamlit_autorefresh import st_autorefresh
 
-from vajra_ui import hangar, show_chart
+from vajra_ui import hangar, shell, show_chart
 
-st.set_page_config(page_title="VAJRA - Indian Aerospace Simulator", layout="wide", page_icon="⚡")
+st.set_page_config(page_title="VAJRA - Indian Aerospace Simulator", layout="wide", page_icon="⚡", initial_sidebar_state="collapsed")
 
-st.markdown("""
-<style>
-@import url('https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;700&family=Rajdhani:wght@300;400;500;600;700&display=swap');
-.stApp { background: linear-gradient(160deg, #0c1a2e 0%, #112240 100%); }
-.stApp { background: radial-gradient(1200px 700px at 75% -10%, #14284a 0%, transparent 60%), #060b14; }
-[data-testid="stMainBlockContainer"] { max-width: 1480px; padding-top: 1.6rem; padding-left: clamp(1rem, 3vw, 3rem); padding-right: clamp(1rem, 3vw, 3rem); }
-.brand { margin-bottom: 14px; display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
-.brand h1.hud-title { font-family: 'Archivo', sans-serif; font-size: 1.7rem; font-weight: 900; color: #ff9933; letter-spacing: -0.01em; padding: 0; margin: 0; }
-.brand p.hud-subtitle { font-family: 'Archivo', sans-serif; font-size: 0.95rem; color: #a9b8cb; margin: 0; }
-.hud-card {
-    background: linear-gradient(180deg, rgba(255,255,255,0.06), rgba(255,255,255,0.02)); border: 1px solid rgba(255,255,255,0.09);
-    border-radius: 14px; padding: 20px; margin: 8px 0;
-}
-.hud-metric { font-family: 'JetBrains Mono', monospace; text-align: center; padding: 15px 10px; }
-.hud-metric .value {
-    font-size: clamp(1.4rem, 2.2vw, 2.1rem); font-weight: 700; color: #f7fafc; display: block;
-}
-.hud-metric .label {
-    font-family: 'Rajdhani', sans-serif; font-size: 0.8rem; color: #7a8ba4;
-    text-transform: uppercase; letter-spacing: 2px; margin-top: 4px; display: block;
-}
-.regime-badge {
-    font-family: 'Archivo', sans-serif; font-size: 0.75rem; padding: 5px 16px;
-    border-radius: 100px; text-align: center; font-weight: 700;
-    letter-spacing: 1px; display: inline-block; margin: 5px auto; text-transform: uppercase;
-}
-.regime-subsonic { background: rgba(74,222,128,0.12); border: 1px solid rgba(74,222,128,0.3); color: #4ade80; }
-.regime-transonic { background: rgba(255,153,51,0.12); border: 1px solid rgba(255,153,51,0.3); color: #ff9933; }
-.regime-supersonic { background: rgba(239,68,68,0.12); border: 1px solid rgba(239,68,68,0.3); color: #ef4444; }
-.specs-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; font-family: 'Rajdhani', sans-serif; }
-.spec-item {
-    background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08);
-    border-radius: 8px; padding: 8px 12px; text-align: center;
-}
-.spec-item .spec-val { font-family: 'JetBrains Mono', monospace; font-size: 1rem; color: #f0f4f8; display: block; }
-.spec-item .spec-label { font-size: 0.7rem; color: #7a8ba4; text-transform: uppercase; letter-spacing: 1px; }
-.section-header {
-    font-family: 'Archivo', sans-serif; font-size: 1rem; color: #f0f4f8; font-weight: 700;
-    letter-spacing: 1px; border-left: 3px solid #ff9933; padding-left: 12px;
-    margin-bottom: 15px; text-transform: uppercase;
-}
-.alert-box { font-family: 'Rajdhani', sans-serif; padding: 12px 20px; border-radius: 8px; margin: 5px 0; font-size: 1rem; letter-spacing: 1px; }
-.alert-boom { background: rgba(239,68,68,0.08); border-left: 3px solid #ef4444; color: #fca5a5; }
-.alert-transonic { background: rgba(255,153,51,0.08); border-left: 3px solid #ff9933; color: #ffb366; }
-.alert-normal { background: rgba(74,222,128,0.08); border-left: 3px solid #4ade80; color: #86efac; }
-.alert-limit { background: rgba(239,68,68,0.08); border-left: 3px solid #ef4444; color: #fca5a5; }
-.alert-warning { background: rgba(255,153,51,0.08); border-left: 3px solid #ff9933; color: #ffcc80; }
-.alert-info { background: rgba(255,153,51,0.08); border-left: 3px solid #ff9933; color: #ffcc80; }
-[data-testid="stSidebar"] { background: #080f1b; border-right: 1px solid rgba(255,255,255,0.06); }
-div[data-testid="stPlotlyChart"] { border: 1px solid rgba(255,255,255,0.09); border-radius: 12px; overflow: hidden; }
-iframe[title*="vajra_hangar"] { border: 1px solid rgba(255,255,255,0.09); border-radius: 14px; display: block; }
-header[data-testid="stHeader"] { background: transparent; }
-</style>
-""", unsafe_allow_html=True)
+page = shell()
 
 CHART_GRID = 'rgba(255,255,255,0.05)'
 CHART_AXIS = '#7a8ba4'
@@ -75,15 +22,15 @@ ACCENT = '#ff9933'
 GREEN = '#4ade80'
 RED = '#ef4444'
 YELLOW = '#fbbf24'
-TEXT = '#f0f4f8'
-MUTED = '#7a8ba4'
+TEXT = '#f6f1e7'
+MUTED = '#b3aea3'
 
 
 def plotly_layout(fig, height=450, **kwargs):
     fig.update_layout(
         paper_bgcolor='rgba(0,0,0,0)', plot_bgcolor=CHART_BG,
         height=height, margin=dict(l=50, r=20, t=40, b=40),
-        font=dict(family='Rajdhani, sans-serif'),
+        font=dict(family='Archivo, sans-serif'),
         xaxis=dict(gridcolor=CHART_GRID, color=CHART_AXIS),
         yaxis=dict(gridcolor=CHART_GRID, color=CHART_AXIS),
         **kwargs
@@ -147,7 +94,7 @@ def show_launch_charts(name, t_sim, alt_sim, vel_sim, acc_sim, mach_sim, stage_b
     for tb, ab, sn in stage_boundaries:
         fig_traj.add_vline(x=tb, line_dash="dot", line_color="rgba(255,255,255,0.15)")
         fig_traj.add_annotation(x=tb, y=ab, text=f"{sn.split('(')[0].strip()} sep",
-            font=dict(color=MUTED, size=9, family='Rajdhani'), showarrow=True,
+            font=dict(color=MUTED, size=9, family='Archivo'), showarrow=True,
             arrowcolor=MUTED, arrowsize=0.8)
     fig_traj.update_layout(title=dict(text=f"{name} Launch Trajectory",
         font=dict(color=CHART_TITLE, family='Archivo', size=14)),
@@ -201,32 +148,10 @@ def show_stage_cards(stages):
         st.sidebar.markdown(f"""
         <div style="background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.06); border-radius:6px; padding:8px; margin:4px 0;">
             <span style="font-family:Archivo,sans-serif; color:#ff9933; font-size:0.7rem; font-weight:700; letter-spacing:1px;">STAGE {i+1}</span><br>
-            <span style="font-family:Rajdhani,sans-serif; color:#c0cfe0; font-size:0.85rem;">{stage['name']}</span><br>
+            <span style="font-family:Archivo,sans-serif; color:#d5d0c4; font-size:0.85rem;">{stage['name']}</span><br>
             <span style="color:#7a8ba4; font-size:0.75rem;">Thrust: {stage['thrust']} kN | Burn: {stage['burn_time']}s | Isp: {stage['isp']}s</span>
         </div>
         """, unsafe_allow_html=True)
-
-
-# --- HEADER ---
-st.markdown('<div class="brand"><h1 class="hud-title">VAJRA</h1><p class="hud-subtitle">Indian aerospace simulator</p></div>', unsafe_allow_html=True)
-
-# --- SIDEBAR NAVIGATION ---
-st.sidebar.markdown('<p class="section-header">Navigate</p>', unsafe_allow_html=True)
-
-category = st.sidebar.selectbox("Category", ["Defence", "ISRO", "Private Space", "Explore", "About"], label_visibility="collapsed", filter_mode=None)
-
-if category == "Defence":
-    page = st.sidebar.radio("Platform", ["HAL Tejas Mk1A", "BrahMos Missile", "AMCA Stealth Fighter", "Akash Missile"], label_visibility="collapsed")
-elif category == "ISRO":
-    page = st.sidebar.radio("Mission", ["Chandrayaan 3", "Gaganyaan Re-entry", "PSLV-XL", "GSLV Mk III (LVM3)", "Live Satellite Tracker"], label_visibility="collapsed")
-elif category == "Private Space":
-    page = st.sidebar.radio("Company", ["Agnikul Cosmos — Agnibaan", "Skyroot — Vikram-1"], label_visibility="collapsed")
-elif category == "Explore":
-    page = st.sidebar.radio("Tool", ["Compare Platforms", "Satellite Orbit Visualizer", "Mission Challenge Lab"], label_visibility="collapsed")
-else:
-    page = "About VAJRA"
-
-st.sidebar.markdown("---")
 
 
 # ================================================================
@@ -288,7 +213,7 @@ if page == "HAL Tejas Mk1A":
     """, unsafe_allow_html=True)
 
     hangar("tejas", "HAL Tejas Mk1A", "Press Low pass, then raise Mach above 1 to see the shock cone", mach=mach)
-    st.markdown('<p class="section-header">HAL Tejas Mk1A — Supersonic Flight Simulator</p>', unsafe_allow_html=True)
+    st.markdown('<p class="section-header">Supersonic flight simulator</p>', unsafe_allow_html=True)
 
     with st.expander("About Tejas"):
         st.markdown("India's indigenous Light Combat Aircraft. Adjust Mach and altitude in the sidebar to see how flight physics change in real time.")
@@ -397,13 +322,13 @@ if page == "HAL Tejas Mk1A":
         fig3 = go.Figure()
         fig3.add_trace(go.Bar(y=fnames, x=fvals, orientation='h',
             marker=dict(color=fcols), text=[f'{v:.1f} kN' for v in fvals],
-            textposition='outside', textfont=dict(color='#c0cfe0', size=13, family='JetBrains Mono'),
+            textposition='outside', textfont=dict(color='#d5d0c4', size=13, family='Archivo'),
             hovertemplate='%{y}: %{x:.2f} kN<extra></extra>'))
         bal = "BALANCED" if abs(lift - weight) < weight * 0.01 else "UNBALANCED"
         fig3.add_annotation(x=max(fvals)*0.5, y=1.5, text=f"<b>{bal}</b>",
             font=dict(size=12, color=GREEN if bal == "BALANCED" else RED, family='Archivo'), showarrow=False)
         plotly_layout(fig3, showlegend=False)
-        fig3.update_layout(yaxis=dict(color='#c0cfe0', tickfont=dict(size=13, family='Rajdhani')),
+        fig3.update_layout(yaxis=dict(color='#d5d0c4', tickfont=dict(size=13, family='Archivo')),
                            xaxis=dict(title="Force (kN)"), margin=dict(l=80, r=60, t=20, b=40))
         show_chart(fig3)
         with st.expander("What are the four forces?"):
@@ -426,7 +351,7 @@ if page == "HAL Tejas Mk1A":
         fig4.add_trace(go.Scatter(x=[mach], y=[altitude/1000], mode='markers+text',
             marker=dict(size=14, color=TEXT, symbol='star-diamond'),
             text=[f'M{mach:.1f}'], textposition='top right',
-            textfont=dict(color=TEXT, size=12, family='JetBrains Mono'), name='You'))
+            textfont=dict(color=TEXT, size=12, family='Archivo'), name='You'))
         fig4.add_vline(x=1.0, line_dash="dot", line_color="rgba(255,255,255,0.2)", annotation_text="Mach 1",
             annotation_font=dict(color=MUTED))
         plotly_layout(fig4)
@@ -493,7 +418,7 @@ if page == "HAL Tejas Mk1A":
         fig7.add_trace(go.Scatter(x=gx, y=opg, mode='lines', fill='tozeroy',
             line=dict(color=RED, width=2), fillcolor='rgba(239,68,68,0.1)'))
         fig7.add_annotation(x=0, y=max(opg), text=f"Peak ΔP ≈ {max(opg):.2f}<br>Width ≈ {bw:.1f} km",
-            font=dict(color='#fca5a5', size=12, family='Rajdhani'), showarrow=True, arrowcolor=RED)
+            font=dict(color='#fca5a5', size=12, family='Archivo'), showarrow=True, arrowcolor=RED)
         plotly_layout(fig7, height=350)
         fig7.update_layout(xaxis=dict(title="Lateral Distance (km)"), yaxis=dict(title="Overpressure"))
         show_chart(fig7)
@@ -544,7 +469,7 @@ elif page == "Chandrayaan 3":
     phase = st.sidebar.radio("Mission Phase", ["Earth Orbit Raising", "Lunar Orbit & Landing"], label_visibility="collapsed")
 
     hangar("lander", "Vikram lander and Pragyan rover", "Chandrayaan 3")
-    st.markdown('<p class="section-header">Chandrayaan 3 — Lunar Landing Mission</p>', unsafe_allow_html=True)
+    st.markdown('<p class="section-header">Lunar landing mission</p>', unsafe_allow_html=True)
     with st.expander("About Chandrayaan 3"):
         st.markdown("India's successful lunar landing mission. On **23 August 2023**, the Vikram lander touched down near the Moon's south pole, making India the **4th country** to soft-land on the Moon and the **1st to land near the south pole**. The Pragyan rover operated for 14 days, confirming the presence of sulphur on the lunar surface.")
 
@@ -625,7 +550,7 @@ elif page == "Chandrayaan 3":
         fig_dv.add_trace(go.Bar(x=dv_names, y=dv_vals,
             marker=dict(color=[ACCENT if i == orbit_idx else 'rgba(255,153,51,0.4)' for i in range(len(dv_vals))]),
             text=[f'{v} m/s' for v in dv_vals], textposition='outside',
-            textfont=dict(color=TEXT, size=11, family='JetBrains Mono'), name='Per Burn'))
+            textfont=dict(color=TEXT, size=11, family='Archivo'), name='Per Burn'))
         fig_dv.update_layout(
             title=dict(text="Delta-V per Maneuver",
                 font=dict(color=CHART_TITLE, family='Archivo', size=13)),
@@ -744,7 +669,7 @@ elif page == "Chandrayaan 3":
             fig_ldv.add_trace(go.Bar(x=dv_lunar_names, y=dv_lunar_vals,
                 marker=dict(color=[GREEN if i == lunar_idx else 'rgba(74,222,128,0.35)' for i in range(len(dv_lunar_vals))]),
                 text=[f'{v} m/s' for v in dv_lunar_vals], textposition='outside',
-                textfont=dict(color=TEXT, size=11, family='JetBrains Mono')))
+                textfont=dict(color=TEXT, size=11, family='Archivo')))
             fig_ldv.update_layout(title=dict(text="Lunar Delta-V Budget",
                 font=dict(color=CHART_TITLE, family='Archivo', size=12)),
                 xaxis=dict(tickangle=-30), yaxis_title="Delta-V (m/s)")
@@ -778,7 +703,7 @@ elif page == "Chandrayaan 3":
                 fig_da.add_trace(go.Scatter(x=desc_time, y=desc_alt, mode='lines',
                     line=dict(color=ACCENT, width=3), name='Altitude'))
                 fig_da.add_annotation(x=900, y=0.8, text="Hover @ 800m",
-                    font=dict(color=YELLOW, size=10, family='Rajdhani'), showarrow=True, arrowcolor=YELLOW)
+                    font=dict(color=YELLOW, size=10, family='Archivo'), showarrow=True, arrowcolor=YELLOW)
                 fig_da.update_layout(title=dict(text="Descent Altitude Profile",
                     font=dict(color=CHART_TITLE, family='Archivo', size=12)),
                     xaxis_title="Time (s)", yaxis_title="Altitude (km)")
@@ -802,7 +727,7 @@ elif page == "Chandrayaan 3":
             <div class="hud-card" style="text-align:center; padding:20px;">
               <span style="font-family:Archivo,sans-serif; font-size:1.2rem; font-weight:800; color:{GREEN}; letter-spacing:2px;">
               TOUCHDOWN: 23 AUGUST 2023, 18:04 IST</span><br>
-              <span style="font-family:Rajdhani,sans-serif; font-size:1rem; color:#c0cfe0; letter-spacing:1px;">
+              <span style="font-family:Archivo,sans-serif; font-size:1rem; color:#d5d0c4; letter-spacing:1px;">
               Shiv Shakti Point, 69.37 S, 32.35 E | South Polar Region</span>
             </div>
             """, unsafe_allow_html=True)
@@ -835,7 +760,7 @@ elif page == "PSLV-XL":
     st.sidebar.markdown("---")
     show_stage_cards(pslv["stages"])
     hangar("pslv", "PSLV-XL", "44.4 m tall, four stages, six strap-on boosters")
-    st.markdown('<p class="section-header">ISRO PSLV-XL — Polar Satellite Launch Vehicle</p>', unsafe_allow_html=True)
+    st.markdown('<p class="section-header">Polar satellite launch vehicle</p>', unsafe_allow_html=True)
     with st.expander("About PSLV"):
         st.markdown("ISRO's most reliable rocket with 60+ missions. PSLV launched Chandrayaan-1 (India's first Moon mission) and Mars Orbiter Mission (Mangalyaan). It uses a unique **alternating solid-liquid-solid-liquid** 4-stage design.")
     st.markdown('<div class="alert-box alert-info">A rocket has stages because fuel tanks are heavy — once empty, you drop them. Each dropped stage means less dead weight, so the remaining fuel accelerates you more efficiently.</div>', unsafe_allow_html=True)
@@ -869,7 +794,7 @@ elif page == "GSLV Mk III (LVM3)":
     st.sidebar.markdown("---")
     show_stage_cards(lvm3["stages"])
     hangar("lvm3", "LVM3", "Two S200 boosters, L110 core and C25 cryogenic stage")
-    st.markdown('<p class="section-header">ISRO GSLV Mk III (LVM3) — India\'s Heavy-Lift Rocket</p>', unsafe_allow_html=True)
+    st.markdown('<p class="section-header">India\'s heavy-lift rocket</p>', unsafe_allow_html=True)
     with st.expander("About LVM3"):
         st.markdown("India's most powerful rocket. LVM3 launched Chandrayaan-3 (Moon landing, 2023) and will carry the **Gaganyaan** crew capsule for India's first human spaceflight. Its CE-20 cryogenic upper stage uses liquid hydrogen + oxygen — the most efficient chemical propulsion known.")
     st.markdown('<div class="alert-box alert-info"><b>Cryogenic engine (Isp 443s)</b> is nearly twice as fuel-efficient as solid motors (Isp ~270s). Isp (specific impulse) measures how many seconds one kg of fuel can produce one kg of thrust. Higher = better.</div>', unsafe_allow_html=True)
@@ -902,7 +827,7 @@ elif page == "Agnikul Cosmos — Agnibaan":
     st.sidebar.markdown("---")
     show_stage_cards(agnibaan["stages"])
     hangar("agnibaan", "Agnibaan", "Two stages with 3D-printed Agnilet engines")
-    st.markdown('<p class="section-header">Agnikul Cosmos — Agnibaan Launch Vehicle</p>', unsafe_allow_html=True)
+    st.markdown('<p class="section-header">Agnikul\'s 3D&nbsp;printed rocket</p>', unsafe_allow_html=True)
     with st.expander("About Agnikul Cosmos"):
         st.markdown("India's first private orbital rocket company, incubated at **IIT Madras**. Agnikul created the world's first **single-piece 3D-printed rocket engine** (Agnilet). Their SOrTeD sub-orbital test flight in May 2024 made history — the first private Indian rocket to launch from Indian soil.")
     with st.expander("What is a 3D-printed engine?"):
@@ -938,7 +863,7 @@ elif page == "Skyroot — Vikram-1":
     st.sidebar.markdown("---")
     show_stage_cards(vikram1["stages"])
     hangar("vikram1", "Vikram-1", "Three-stage small satellite launcher")
-    st.markdown('<p class="section-header">Skyroot Aerospace — Vikram-1 Launch Vehicle</p>', unsafe_allow_html=True)
+    st.markdown('<p class="section-header">Skyroot\'s orbital launcher</p>', unsafe_allow_html=True)
     with st.expander("About Skyroot"):
         st.markdown("Founded by ex-ISRO engineers, Skyroot launched **Vikram-S** in November 2022 — India's first-ever private rocket (mission \"Prarambh\", meaning \"The Beginning\"). Named after Dr. Vikram Sarabhai, the father of India's space programme. Their Raman upper-stage engine is also 3D-printed.")
     with st.expander("Why do private rockets matter?"):
@@ -977,7 +902,7 @@ elif page == "BrahMos Missile":
     """, unsafe_allow_html=True)
     hangar("brahmos", "BrahMos", "Press Sea skim to fly it over the water" if "Hypersonic" not in brahmos_variant
         else "Shown with the current BrahMos body. The BrahMos-II design is not public.", mach=sp["speed_mach"])
-    st.markdown('<p class="section-header">BrahMos — World\'s Fastest Cruise Missile</p>', unsafe_allow_html=True)
+    st.markdown('<p class="section-header">World\'s fastest cruise missile</p>', unsafe_allow_html=True)
     with st.expander("About BrahMos"):
         st.markdown(f"Joint India-Russia supersonic cruise missile. Named after rivers **Brahma**putra (India) and **Mos**kva (Russia). A **{sp['engine'].lower()}** engine sustains Mach {sp['speed_mach']} cruise speed — the fastest cruise missile in operational service.")
     cruise_alt = sp["altitude_cruise"]
@@ -1012,7 +937,7 @@ elif page == "BrahMos Missile":
         text=['TARGET'], textposition='top left', textfont=dict(color=RED, size=10, family='Archivo'), showlegend=False))
     fig_bm.add_annotation(x=climb_dist + cruise_dist * 0.5, y=cruise_alt/1000 + 1,
         text=f"CRUISE: Mach {sp['speed_mach']} @ {cruise_alt/1000:.0f} km",
-        font=dict(color=YELLOW, size=11, family='Rajdhani'), showarrow=False)
+        font=dict(color=YELLOW, size=11, family='Archivo'), showarrow=False)
     fig_bm.update_layout(title=dict(text=f"{brahmos_variant} Flight Profile",
         font=dict(color=CHART_TITLE, family='Archivo', size=14)),
         xaxis_title="Range (km)", yaxis_title="Altitude (km)")
@@ -1071,7 +996,7 @@ elif page == "AMCA Stealth Fighter":
     """, unsafe_allow_html=True)
 
     hangar("amca", "AMCA", "Fifth-generation stealth fighter, concept model", mach=0.9)
-    st.markdown('<p class="section-header">AMCA — Advanced Medium Combat Aircraft</p>', unsafe_allow_html=True)
+    st.markdown('<p class="section-header">Advanced medium combat aircraft</p>', unsafe_allow_html=True)
     with st.expander("About AMCA"):
         st.markdown("India's upcoming 5th generation stealth fighter, designed by ADA (Aeronautical Development Agency) and HAL. Features internal weapons bays, radar-absorbent materials, and a planform designed to minimize radar cross section. First flight expected around 2025-2026. Will make India the 4th country to develop a domestic stealth fighter.")
 
@@ -1096,7 +1021,7 @@ elif page == "AMCA Stealth Fighter":
         fig_rcs.add_trace(go.Bar(y=names, x=rcs_vals, orientation='h',
             marker=dict(color=colors),
             text=[f'{v} m²' for v in rcs_vals], textposition='outside',
-            textfont=dict(color=TEXT, size=11, family='JetBrains Mono')))
+            textfont=dict(color=TEXT, size=11, family='Archivo')))
         fig_rcs.update_layout(xaxis=dict(type='log', title='RCS (m², log scale)'),
             yaxis=dict(autorange='reversed'))
         plotly_layout(fig_rcs, height=400)
@@ -1118,7 +1043,7 @@ elif page == "AMCA Stealth Fighter":
         fig_det.add_trace(go.Bar(y=names, x=detect_ranges, orientation='h',
             marker=dict(color=colors),
             text=[f'{v:.0f} km' for v in detect_ranges], textposition='outside',
-            textfont=dict(color=TEXT, size=11, family='JetBrains Mono')))
+            textfont=dict(color=TEXT, size=11, family='Archivo')))
         fig_det.update_layout(xaxis=dict(title='Detection Range (km)'),
             yaxis=dict(autorange='reversed'))
         plotly_layout(fig_det, height=400)
@@ -1192,7 +1117,7 @@ elif page == "Akash Missile":
     """, unsafe_allow_html=True)
 
     hangar("akash", "Akash", "Press Launch to fire the middle missile", mach=2.5)
-    st.markdown('<p class="section-header">Akash — Surface to Air Missile System</p>', unsafe_allow_html=True)
+    st.markdown('<p class="section-header">Surface to air missile system</p>', unsafe_allow_html=True)
     with st.expander("About Akash"):
         st.markdown("India's indigenous medium-range surface-to-air missile, developed by DRDO. Uses a ramjet sustainer for sustained Mach 2.5 flight. The Rajendra phased array radar tracks multiple targets simultaneously. Akash can engage targets from treetop height up to 20 km altitude, out to 30 km range. In service with both the Indian Army and Air Force.")
 
@@ -1314,7 +1239,7 @@ elif page == "Gaganyaan Re-entry":
     """, unsafe_allow_html=True)
 
     hangar("capsule", "Gaganyaan crew module", "Press Re-entry to light the heat shield")
-    st.markdown('<p class="section-header">Gaganyaan — India\'s Human Spaceflight Programme</p>', unsafe_allow_html=True)
+    st.markdown('<p class="section-header">India\'s human spaceflight programme</p>', unsafe_allow_html=True)
     with st.expander("About Gaganyaan"):
         st.markdown("India's first crewed spacecraft. The Crew Module is designed to carry 3 astronauts (called Vyomanauts) to low Earth orbit. The most critical phase is re-entry: the capsule hits the atmosphere at 7.8 km/s (28,000 km/h) and must decelerate to parachute speed without exceeding 4G or letting the heat shield temperature breach limits. Two uncrewed test flights (TV-D1 in Oct 2023 successfully tested the crew escape system) precede the crewed mission.")
 
@@ -1379,11 +1304,11 @@ elif page == "Gaganyaan Re-entry":
         if drogue_t:
             fig_alt.add_vline(x=drogue_t, line_dash="dot", line_color="rgba(74,222,128,0.4)")
             fig_alt.add_annotation(x=drogue_t, y=15, text="Drogue", ax=-45, ay=-55,
-                font=dict(color=GREEN, size=9, family='Rajdhani'), showarrow=True, arrowcolor=GREEN)
+                font=dict(color=GREEN, size=9, family='Archivo'), showarrow=True, arrowcolor=GREEN)
         if main_t:
             fig_alt.add_vline(x=main_t, line_dash="dot", line_color="rgba(96,165,250,0.4)")
             fig_alt.add_annotation(x=main_t, y=5, text="Main chute", ax=-60, ay=-22,
-                font=dict(color='#60a5fa', size=9, family='Rajdhani'), showarrow=True, arrowcolor='#60a5fa')
+                font=dict(color='#60a5fa', size=9, family='Archivo'), showarrow=True, arrowcolor='#60a5fa')
         fig_alt.update_layout(title=dict(text="Re-entry Altitude Profile",
             font=dict(color=CHART_TITLE, family='Archivo', size=12)),
             xaxis_title="Time (s)", yaxis_title="Altitude (km)")
@@ -1480,7 +1405,7 @@ elif page == "Compare Platforms":
 
     st.markdown(f"""
     <div class="hud-card">
-      <div style="display:grid; grid-template-columns:1fr auto 1fr; gap:10px; font-family:Rajdhani,sans-serif;">
+      <div style="display:grid; grid-template-columns:1fr auto 1fr; gap:10px; font-family:Archivo,sans-serif;">
         <div style="text-align:center;"><span style="font-family:Archivo; color:{ACCENT}; font-weight:800; font-size:1.1rem;">{p1}</span><br><span style="color:{MUTED}; font-size:0.8rem;">{s1['type']} | {s1['origin']}</span></div>
         <div style="text-align:center; color:{MUTED}; font-size:1.5rem; padding-top:5px;">vs</div>
         <div style="text-align:center;"><span style="font-family:Archivo; color:{GREEN}; font-weight:800; font-size:1.1rem;">{p2}</span><br><span style="color:{MUTED}; font-size:0.8rem;">{s2['type']} | {s2['origin']}</span></div>
@@ -1501,10 +1426,10 @@ elif page == "Compare Platforms":
     norm2 = [v / m * 100 for v, m in zip(vals2, max_vals)]
     fig_comp.add_trace(go.Bar(y=metric_names, x=norm1, orientation='h', name=p1,
         marker=dict(color=ACCENT), text=[f'{v:,.0f}' for v in vals1],
-        textposition='inside', textfont=dict(color='white', size=12, family='JetBrains Mono')))
+        textposition='inside', textfont=dict(color='white', size=12, family='Archivo')))
     fig_comp.add_trace(go.Bar(y=metric_names, x=[-n for n in norm2], orientation='h', name=p2,
         marker=dict(color=GREEN), text=[f'{v:,.0f}' for v in vals2],
-        textposition='inside', textfont=dict(color='white', size=12, family='JetBrains Mono')))
+        textposition='inside', textfont=dict(color='white', size=12, family='Archivo')))
     fig_comp.update_layout(barmode='overlay',
         xaxis=dict(showticklabels=False, zeroline=True, zerolinecolor='rgba(255,255,255,0.2)'),
         yaxis=dict(autorange='reversed'),
@@ -1522,7 +1447,7 @@ elif page == "Compare Platforms":
     fig_speed = go.Figure()
     fig_speed.add_trace(go.Bar(x=all_names, y=all_speeds, marker=dict(color=speed_colors),
         text=[f'{v:,.0f}' for v in all_speeds], textposition='outside',
-        textfont=dict(color=TEXT, size=10, family='JetBrains Mono')))
+        textfont=dict(color=TEXT, size=10, family='Archivo')))
     fig_speed.update_layout(title=dict(text="Max Speed Across All Platforms (m/s)",
         font=dict(color=CHART_TITLE, family='Archivo', size=13)),
         yaxis_title="Speed (m/s)", xaxis=dict(tickangle=-30))
@@ -1628,7 +1553,7 @@ elif page == "Satellite Orbit Visualizer":
         fig_ctx = go.Figure()
         fig_ctx.add_trace(go.Bar(x=ref_names, y=ref_alts, marker=dict(color=ref_colors),
             text=[f'{a:,} km' for a in ref_alts], textposition='outside',
-            textfont=dict(color=TEXT, size=10, family='JetBrains Mono')))
+            textfont=dict(color=TEXT, size=10, family='Archivo')))
         fig_ctx.update_layout(title=dict(text="Altitude Comparison",
             font=dict(color=CHART_TITLE, family='Archivo', size=13)),
             yaxis=dict(type='log', title='Altitude (km, log)'), xaxis=dict(tickangle=-30))
@@ -1675,7 +1600,7 @@ elif page == "Mission Challenge Lab":
 
     # ---- CHALLENGE 1: ORBIT INSERTION ----
     if challenge.startswith("1"):
-        st.markdown(f'<div class="hud-card"><p style="font-family:Archivo,sans-serif; color:{TEXT}; font-weight:800; font-size:1.1rem;">ORBIT INSERTION CHALLENGE</p><p style="font-family:Rajdhani,sans-serif; color:{MUTED}; font-size:0.95rem;">You are in a 200 km parking orbit. Apply a delta-v burn to reach the target orbit. Use the vis-viva equation to figure out the right burn.</p></div>', unsafe_allow_html=True)
+        st.markdown(f'<div class="hud-card"><p style="font-family:Archivo,sans-serif; color:{TEXT}; font-weight:800; font-size:1.1rem;">ORBIT INSERTION CHALLENGE</p><p style="font-family:Archivo,sans-serif; color:{MUTED}; font-size:0.95rem;">You are in a 200 km parking orbit. Apply a delta-v burn to reach the target orbit. Use the vis-viva equation to figure out the right burn.</p></div>', unsafe_allow_html=True)
 
         MU = 3.986e14
         R_E = 6.371e6
@@ -1739,7 +1664,7 @@ elif page == "Mission Challenge Lab":
 
     # ---- CHALLENGE 2: RE-ENTRY SURVIVAL ----
     elif challenge.startswith("2"):
-        st.markdown(f'<div class="hud-card"><p style="font-family:Archivo,sans-serif; color:{TEXT}; font-weight:800; font-size:1.1rem;">RE-ENTRY SURVIVAL CHALLENGE</p><p style="font-family:Rajdhani,sans-serif; color:{MUTED}; font-size:0.95rem;">Gaganyaan is returning from orbit at 7.8 km/s. Pick the entry angle to survive. Too steep = crew blacks out from G-forces. Too shallow = capsule skips off the atmosphere and is lost in space.</p></div>', unsafe_allow_html=True)
+        st.markdown(f'<div class="hud-card"><p style="font-family:Archivo,sans-serif; color:{TEXT}; font-weight:800; font-size:1.1rem;">RE-ENTRY SURVIVAL CHALLENGE</p><p style="font-family:Archivo,sans-serif; color:{MUTED}; font-size:0.95rem;">Gaganyaan is returning from orbit at 7.8 km/s. Pick the entry angle to survive. Too steep = crew blacks out from G-forces. Too shallow = capsule skips off the atmosphere and is lost in space.</p></div>', unsafe_allow_html=True)
 
         entry_angle = st.slider("Flight Path Angle (degrees below horizontal)", 0.5, 15.0, 3.0, 0.1)
         capsule_mass = st.slider("Capsule Mass (kg)", 3000, 8000, 5400, 100)
@@ -1801,7 +1726,7 @@ elif page == "Mission Challenge Lab":
 
     # ---- CHALLENGE 3: STEALTH PENETRATION ----
     elif challenge.startswith("3"):
-        st.markdown(f'<div class="hud-card"><p style="font-family:Archivo,sans-serif; color:{TEXT}; font-weight:800; font-size:1.1rem;">STEALTH PENETRATION CHALLENGE</p><p style="font-family:Rajdhani,sans-serif; color:{MUTED}; font-size:0.95rem;">An enemy S-400 radar is 300 km away. Pick your aircraft and flight altitude to get within strike range (50 km) without being detected. The radar equation decides if you make it.</p></div>', unsafe_allow_html=True)
+        st.markdown(f'<div class="hud-card"><p style="font-family:Archivo,sans-serif; color:{TEXT}; font-weight:800; font-size:1.1rem;">STEALTH PENETRATION CHALLENGE</p><p style="font-family:Archivo,sans-serif; color:{MUTED}; font-size:0.95rem;">An enemy S-400 radar is 300 km away. Pick your aircraft and flight altitude to get within strike range (50 km) without being detected. The radar equation decides if you make it.</p></div>', unsafe_allow_html=True)
 
         aircraft = st.selectbox("Aircraft", ["AMCA (RCS: 0.1 m²)", "Tejas Mk1A (RCS: 1.5 m²)", "Su-30MKI (RCS: 10 m²)", "Custom"])
         rcs_map = {"AMCA (RCS: 0.1 m²)": 0.1, "Tejas Mk1A (RCS: 1.5 m²)": 1.5, "Su-30MKI (RCS: 10 m²)": 10.0}
@@ -1860,7 +1785,7 @@ elif page == "Mission Challenge Lab":
 
     # ---- CHALLENGE 4: ROCKET DESIGN ----
     elif challenge.startswith("4"):
-        st.markdown(f'<div class="hud-card"><p style="font-family:Archivo,sans-serif; color:{TEXT}; font-weight:800; font-size:1.1rem;">ROCKET DESIGN CHALLENGE</p><p style="font-family:Rajdhani,sans-serif; color:{MUTED}; font-size:0.95rem;">Design a 2-stage rocket that reaches orbit. You need ~9,400 m/s of total delta-v (including gravity and drag losses). Pick your engine types, fuel loads, and structural masses. Tsiolkovsky decides if you make it.</p></div>', unsafe_allow_html=True)
+        st.markdown(f'<div class="hud-card"><p style="font-family:Archivo,sans-serif; color:{TEXT}; font-weight:800; font-size:1.1rem;">ROCKET DESIGN CHALLENGE</p><p style="font-family:Archivo,sans-serif; color:{MUTED}; font-size:0.95rem;">Design a 2-stage rocket that reaches orbit. You need ~9,400 m/s of total delta-v (including gravity and drag losses). Pick your engine types, fuel loads, and structural masses. Tsiolkovsky decides if you make it.</p></div>', unsafe_allow_html=True)
 
         DV_ORBIT = 9400
         engine_options = {"Solid Motor (Isp 260s)": 260, "Liquid Kerosene (Isp 310s)": 310, "Cryogenic LH2/LOX (Isp 440s)": 440, "Semi-Cryogenic (Isp 360s)": 360}
@@ -1934,7 +1859,7 @@ elif page == "Mission Challenge Lab":
                 y=[dv1, dv2, dv_total, DV_ORBIT],
                 marker=dict(color=[ACCENT, YELLOW, dv_color, 'rgba(255,255,255,0.15)']),
                 text=[f'{dv1:.0f}', f'{dv2:.0f}', f'{dv_total:.0f}', f'{DV_ORBIT}'],
-                textposition='outside', textfont=dict(color=TEXT, family='JetBrains Mono', size=11)
+                textposition='outside', textfont=dict(color=TEXT, family='Archivo', size=11)
             ))
             fig_rk.update_layout(title=dict(text="Delta-V Budget", font=dict(color=CHART_TITLE, family='Archivo', size=13)),
                 yaxis=dict(title="Delta-V (m/s)"), showlegend=False)
@@ -1946,7 +1871,7 @@ elif page == "Mission Challenge Lab":
 
     # ---- CHALLENGE 5: MISSILE INTERCEPT ----
     elif challenge.startswith("5"):
-        st.markdown(f'<div class="hud-card"><p style="font-family:Archivo,sans-serif; color:{TEXT}; font-weight:800; font-size:1.1rem;">MISSILE INTERCEPT CHALLENGE</p><p style="font-family:Rajdhani,sans-serif; color:{MUTED}; font-size:0.95rem;">An incoming aircraft is approaching at a set speed and altitude. Launch an Akash SAM to intercept it. Pick the right launch angle and timing. Proportional navigation guides the missile, but you need to get the geometry right.</p></div>', unsafe_allow_html=True)
+        st.markdown(f'<div class="hud-card"><p style="font-family:Archivo,sans-serif; color:{TEXT}; font-weight:800; font-size:1.1rem;">MISSILE INTERCEPT CHALLENGE</p><p style="font-family:Archivo,sans-serif; color:{MUTED}; font-size:0.95rem;">An incoming aircraft is approaching at a set speed and altitude. Launch an Akash SAM to intercept it. Pick the right launch angle and timing. Proportional navigation guides the missile, but you need to get the geometry right.</p></div>', unsafe_allow_html=True)
 
         target_speed_kmh = st.slider("Target Speed (km/h)", 300, 3000, 900, 50, help="Subsonic fighter: 800-900 km/h. Supersonic: 1500+. BrahMos class: 3000+")
         target_alt_m = st.slider("Target Altitude (m)", 500, 18000, 8000, 100)
@@ -2206,7 +2131,7 @@ elif page == "Live Satellite Tracker":
         fig_map.update_layout(
             title=dict(text=f"Indian Satellites: Real-Time Ground Positions",
                 font=dict(color=CHART_TITLE, family='Archivo', size=14)),
-            legend=dict(font=dict(color=TEXT, family='Rajdhani', size=12),
+            legend=dict(font=dict(color=TEXT, family='Archivo', size=12),
                 bgcolor="rgba(0,0,0,0.3)", bordercolor="rgba(255,255,255,0.1)", borderwidth=1),
             margin=dict(l=0, r=0, t=40, b=0),
             paper_bgcolor=CHART_BG,
@@ -2226,13 +2151,13 @@ elif page == "Live Satellite Tracker":
                 labels=["LEO/SSO", "MEO", "GEO"],
                 values=[leo_count, meo_count, geo_count],
                 marker=dict(colors=[ACCENT, YELLOW, GREEN]),
-                textfont=dict(family="JetBrains Mono", size=12, color="white"),
+                textfont=dict(family="Archivo", size=12, color="white"),
                 hole=0.45
             )])
             fig_pie.update_layout(
                 title=dict(text="Orbit Classification",
                     font=dict(color=CHART_TITLE, family='Archivo', size=13)),
-                legend=dict(font=dict(color=TEXT, family='Rajdhani', size=12)),
+                legend=dict(font=dict(color=TEXT, family='Archivo', size=12)),
             )
             plotly_layout(fig_pie, height=380)
             show_chart(fig_pie)
@@ -2278,9 +2203,9 @@ elif page == "Live Satellite Tracker":
             <div class="hud-card" style="padding:10px 15px; margin:4px 0; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap;">
                 <div style="min-width:200px;">
                     <span style="font-family:Archivo,sans-serif; color:{TEXT}; font-weight:700; font-size:0.9rem;">{p['name']}</span>
-                    <span style="font-family:JetBrains Mono; color:{orb_color}; font-size:0.7rem; margin-left:8px; letter-spacing:1px;">{p['orbit_type']}</span>
+                    <span style="font-family:Archivo; color:{orb_color}; font-size:0.7rem; margin-left:8px; letter-spacing:1px;">{p['orbit_type']}</span>
                 </div>
-                <div style="display:flex; gap:20px; flex-wrap:wrap; font-family:JetBrains Mono; font-size:0.75rem; color:{MUTED};">
+                <div style="display:flex; gap:20px; flex-wrap:wrap; font-family:Archivo; font-size:0.75rem; color:{MUTED};">
                     <span>ALT {p['alt']:.0f} km</span>
                     <span>SPD {p['speed']:.1f} km/s</span>
                     <span>LAT {p['lat']:.1f}°</span>
@@ -2302,7 +2227,7 @@ elif page == "About VAJRA":
     st.markdown(f"""
     <div class="hud-card">
         <h3 style="font-family:Archivo,sans-serif; color:{TEXT}; font-weight:800; letter-spacing:1px; margin-top:0;">WHAT IS VAJRA?</h3>
-        <p style="font-family:Rajdhani,sans-serif; color:#c0cfe0; font-size:1.1rem; line-height:1.8;">
+        <p style="font-family:Archivo,sans-serif; color:#d5d0c4; font-size:1.1rem; line-height:1.8;">
         VAJRA is an interactive physics simulator showcasing <b style="color:{ACCENT};">India's indigenous aerospace capabilities</b>.
         Built with real engineering parameters, it lets you explore the physics behind India's most
         advanced defence and space systems — and learn what makes them work.
@@ -2363,7 +2288,7 @@ elif page == "About VAJRA":
     st.markdown(f"""
     <div class="hud-card">
         <h3 style="font-family:Archivo,sans-serif; color:{TEXT}; font-weight:800; letter-spacing:1px; margin-top:0;">PHYSICS MODELS USED</h3>
-        <div style="font-family:Rajdhani,sans-serif; color:#c0cfe0; font-size:1rem; line-height:2;">
+        <div style="font-family:Archivo,sans-serif; color:#d5d0c4; font-size:1rem; line-height:2;">
         International Standard Atmosphere (ISA) — troposphere + stratosphere<br>
         Mach cone geometry — arcsin(1/M)<br>
         Sonic boom N-wave pressure profile<br>
@@ -2387,7 +2312,7 @@ elif page == "About VAJRA":
     st.markdown(f"""
     <div class="hud-card">
         <h3 style="font-family:Archivo,sans-serif; color:{ACCENT}; font-weight:800; letter-spacing:1px; margin-top:0;">COMING SOON</h3>
-        <div style="font-family:Rajdhani,sans-serif; color:#c0cfe0; font-size:1rem; line-height:2;">
+        <div style="font-family:Archivo,sans-serif; color:#d5d0c4; font-size:1rem; line-height:2;">
         Tejas Mk1A spotting log + community map<br>
         Mobile app (Play Store / App Store)
         </div>
@@ -2396,12 +2321,4 @@ elif page == "About VAJRA":
 
 
 # --- FOOTER ---
-st.markdown("---")
-st.markdown(f"""
-<div style="text-align:center; padding:15px;">
-    <p style="font-family:'Archivo',sans-serif; color:rgba(240,244,248,0.3); font-size:0.7rem; letter-spacing:3px; font-weight:700;">
-    VAJRA v8.0 — BUILT BY ATHARV SHUKLA</p>
-    <p style="font-family:'Rajdhani',sans-serif; color:rgba(122,139,164,0.3); font-size:0.7rem; letter-spacing:2px;">
-    AMITY INTERNATIONAL SCHOOL SEC 46 GURGAON | INDIAN AEROSPACE SIMULATOR</p>
-</div>
-""", unsafe_allow_html=True)
+st.markdown('<div class="vj-foot"><span><b>VAJRA v8.0</b> built by Atharv Shukla</span><span>Amity International School Sec 46 Gurgaon</span></div>', unsafe_allow_html=True)

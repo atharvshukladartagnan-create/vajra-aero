@@ -331,7 +331,7 @@ export function brahmos() {
     stand.add(mesh(box(0.3, 0.14, 0.95, 0.03), frame, x, y - 0.58, 0), mesh(box(0.34, 0.1, 1.7, 0.03), frame, x, 0.05, 0));
   }
   stand.add(mesh(box(5.4, 0.1, 0.16, 0.03), frame, -0.8, 0.06, 0));
-  return { group: G, stand, ground: y, fly: 2.15, plumes: [{ x: -5.7, y: 0, z: 0, r: 0.3 }], core: [core], nose: 5.87, length: 8.6, kind: 'missile', sea: true, view: [0.86, 0.13, 0.8], look: 1.6, verbs: ['Display', 'Sea skim'] };
+  return { group: G, stand, ground: y, fly: 2.15, plumes: [{ x: -5.7, y: 0, z: 0, r: 0.3 }], core: [core], nose: 5.87, length: 8.6, kind: 'missile', sea: true, view: [0.86, 0.13, 0.8], look: 1.6, verbs: ['Back to stand', 'Sea skim'] };
 }
 
 export function akash() {
@@ -370,7 +370,7 @@ export function akash() {
   const pin = mesh(cyl(0.16, 0.16, 2.3, 28), steel, -0.35, 2.3, 0); pin.rotation.x = Math.PI / 2; stand.add(pin);
   stand.add(mesh(lathe([[0.01, 0.42], [1.45, 0.42], [1.45, 0.72], [0.01, 0.72]]), olive), mesh(box(4.4, 0.34, 3.0, 0.06), olive, -0.2, 0.27, 0));
   for (const x of [-2.1, 1.7]) for (const s of [1, -1]) stand.add(mesh(box(0.2, 0.2, 1.1, 0.03), olive, x, 0.28, s * 1.9), mesh(cyl(0.08, 0.08, 0.5, 20), steel, x, 0.28, s * 2.35), mesh(cyl(0.3, 0.34, 0.07, 28), steel, x, 0.035, s * 2.35));
-  return { group: M, stand, ground: y, fly: y, plumes: [{ x: -4.5, y: 0, z: 0, r: 0.22 }], core: [core], nose: 4.5, length: 11, kind: 'missile', pitch, view: [0.5, 0.05, 1], look: 3.1, verbs: ['On launcher', 'Launch'] };
+  return { group: M, stand, ground: y, fly: y, plumes: [{ x: -4.5, y: 0, z: 0, r: 0.22 }], core: [core], nose: 4.5, length: 11, kind: 'missile', pitch, view: [0.5, 0.05, 1], look: 3.1, verbs: ['Reload', 'Launch'] };
 }
 
 export const MODELS = { tejas, amca, brahmos, akash, pslv, lvm3, agnibaan, vikram1, lander, capsule, satellite };
