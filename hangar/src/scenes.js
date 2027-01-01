@@ -18,7 +18,7 @@ const LOOKS = {
   orbit: { sun: V3(0.62, 0.5, 0.6), zenith: [0, 0, 0], horizon: [0, 0, 0], glow: [0, 0, 0], clouds: 0, stars: 1, hills: 0, disc: 0,
     key: [0xfff8ec, 2.5], fill: [0x7db0ff, 0.9], fillAt: V3(4, -8, 9), env: 0.95, exposure: 0.88, wet: 0 },
 };
-const PLACE = { jet: 'runway', rocket: 'pad', lander: 'moon', capsule: 'orbit', satellite: 'orbit', globe: 'orbit' };
+const PLACE = { jet: 'runway', missile: 'runway', rocket: 'pad', lander: 'moon', capsule: 'orbit', satellite: 'orbit', globe: 'orbit' };
 
 function skyMaterial() {
   return new THREE.ShaderMaterial({
@@ -180,7 +180,7 @@ export class World {
     const S = this.smoke.material.uniforms, dust = name === 'moon'; this.smoke.visible = kind === 'rocket' || dust;
     S.uSpread.value = dust ? 12 : 15; S.uRise.value = dust ? 0.9 : 3.6; S.uSize.value = dust ? 2 : 3.7; S.uRate.value = dust ? 0.42 : 0.2; S.uTop.value.setRGB(...(dust ? [0.42, 0.4, 0.37] : [0.46, 0.44, 0.52])); S.uHot.value.setRGB(...(dust ? [0.25, 0.2, 0.14] : [3.4, 1.3, 0.42]));
   }
-  update(T, pow, drop, cam, dpr, h) {
+  update(T, pow, drop, cam, dpr, h, launch) {
     this.sky.position.copy(cam.position); this.stars.position.copy(cam.position);
     const u = this.sky.material.uniforms; u.uT.value = T; u.uSpace.value = this.kind === 'rocket' ? Math.pow(Math.max(0, drop - 0.45) / 0.55, 1.5) * 0.94 : 0;
     const st = this.stars.material.uniforms; st.uT.value = T; st.uPx.value = dpr * 1.25; st.uLow.value = this.wet ? 1 : 0; st.uA.value = this.look.stars + u.uSpace.value * 0.5;
@@ -188,6 +188,8 @@ export class World {
     for (const e of [this.below, this.moonEarth]) if (e && e.visible) e.userData.U.uT.value = T;
     if (this.below?.visible) this.below.rotateY(this.kind === 'capsule' ? 0.00025 * pow : 0.00004);
     const s = this.smoke.material.uniforms; s.uT.value = T; s.uScale.value = h * dpr / (2 * Math.tan(cam.fov * Math.PI / 360)); this.smoke.position.y = -drop * 13; s.uA.value = this.kind === 'rocket' ? Math.min(1, pow * 2.4) * (1 - Math.max(0, drop - 0.75) * 4) : pow * 0.55;
+    // Ground launched missile: a burst of smoke that stays behind at the launcher.
+    if (this.kind === 'missile') { this.smoke.visible = !!launch && pow > 0.01 && pow < 0.85; if (launch) { this.smoke.position.copy(launch); s.uA.value = Math.min(1, pow * 7) * Math.min(1, (0.85 - pow) * 3); } } else this.smoke.position.x = 0;
     this.beams.position.y = -drop * 26; if (this.kind === 'rocket') this.beams.visible = drop < 0.8;
   }
 }

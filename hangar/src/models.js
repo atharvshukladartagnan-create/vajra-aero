@@ -295,4 +295,82 @@ export function satellite() {
   return { group: G, ground: 3.0, fly: 3.4, plumes: [], core: [], length: 13, kind: 'satellite' };
 }
 
-export const MODELS = { tejas, amca, pslv, lvm3, agnibaan, vikram1, lander, capsule, satellite };
+// Missiles are built upright with the rocket helpers, then laid along +x like the jets.
+function finSet(H, stations, y, mat, n = 4, turn = Math.PI / 4) {
+  for (let i = 0; i < n; i++) { const h = new THREE.Group(), f = mesh(surface(stations, { n: 20 }), mat); f.rotation.z = Math.PI / 2; h.add(f); h.position.y = y; h.rotation.y = turn + i * Math.PI * 2 / n; H.add(h); }
+}
+function rearNozzle(G, x, r, len) {
+  const b = bell(r, len); b.rotation.z = -Math.PI / 2; b.position.x = x; G.add(b);
+  const core = new THREE.Mesh(new THREE.CircleGeometry(r * 0.72, 40), new THREE.MeshBasicMaterial({ color: 0x140a06 })); core.position.x = x - len * 0.35; core.rotation.y = -Math.PI / 2; G.add(core);
+  return core;
+}
+const darkDuct = () => new THREE.MeshStandardMaterial({ color: 0x050608, roughness: 0.95, side: THREE.DoubleSide });
+
+export function brahmos() {
+  const G = new THREE.Group(), H = new THREE.Group(), R = 0.44; H.rotation.z = -Math.PI / 2; G.add(H); H.updateMatrixWorld(true);
+  const white = 0xe4e7eb, dark = clearCoat(0x20262e, {}), fins = clearCoat(0xb9c0c9, panelMaps(83, { cols: 4, rows: 4 }));
+  const hull = body([[0.37, -5.42], [R, -5.05], [R, 2.5], [0.415, 3.9], [0.35, 4.86], [0.335, 4.9], [0.318, 4.86], [0.3, 4.1]], white, 81); H.add(hull);
+  // Annular ramjet intake: dark duct around a pointed centre body
+  H.add(mesh(new THREE.CylinderGeometry(0.312, 0.29, 0.75, 56, 1, true), darkDuct(), 0, 4.42, 0), mesh(lathe([[0.01, 4.06], [0.3, 4.06]]), darkDuct()));
+  H.add(mesh(lathe([[0.23, 4.06], [0.225, 4.66], [0.2, 4.9], [0.105, 5.4], [0.012, 5.86], [0.001, 5.87]]), dark));
+  for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2, v = mesh(box(0.11, 0.5, 0.018, 0.006), dark, Math.cos(a) * 0.262, 4.4, Math.sin(a) * 0.262); v.rotation.y = -a; H.add(v); }
+  H.add(ringBand(R, 2.5, 0.05), ringBand(R, 0.35, 0.05), ringBand(R, 2.05, 0.16, 0xff9933), ringBand(R, -2.75, 0.05), ringBand(R, -3.5, 0.16, 0x128807), ringBand(R, -5.02, 0.12));
+  finSet(H, [{ s: 0.4, le: 2.25, te: 0, t: 0.13 }, { s: 1.06, le: 0.95, te: 0.06, t: 0.05 }, { s: 1.1, le: 0.84, te: 0.08, t: 0.03 }], -2.4, fins);
+  finSet(H, [{ s: 0.4, le: 0.92, te: 0, t: 0.1 }, { s: 0.98, le: 0.42, te: 0.02, t: 0.04 }], -5.0, fins);
+  for (const a of [Math.PI / 4, -Math.PI * 0.75]) for (const o of [-0.09, 0.09]) { const d = mesh(box(0.03, 2.1, 0.035, 0.01), dark, Math.cos(a + o) * (R + 0.008), 1.3, Math.sin(a + o) * (R + 0.008)); d.rotation.y = -a - o; H.add(d); }
+  for (const s of [1, -1]) {
+    G.add(decal(hull, lettering('BRAHMOS'), new THREE.Vector3(1.2, 0.03, s * R), new THREE.Vector3(0, 0, s), new THREE.Vector3(1.55, 0.36, 0.5)));
+    G.add(decal(hull, flag(), new THREE.Vector3(3.0, 0.03, s * 0.43), new THREE.Vector3(0, 0, s), new THREE.Vector3(0.54, 0.36, 0.5)));
+  }
+  const core = rearNozzle(G, -5.35, 0.33, 0.42);
+  // Two padded display cradles
+  const stand = new THREE.Group(), frame = clearCoat(0x2c3a45, {}, { metalness: 0.4 }), y = 1.75;
+  for (const x of [1.9, -3.5]) {
+    const arc = mesh(new THREE.TorusGeometry(R + 0.06, 0.05, 14, 48, Math.PI * 0.8), matte(0x14171b, { roughness: 0.9 }), x, y, 0); arc.rotation.set(Math.PI * 1.1, Math.PI / 2, 0, 'YXZ'); arc.scale.z = 3; stand.add(arc);
+    for (const s of [1, -1]) { const leg = mesh(box(0.14, y - 0.38, 0.14, 0.03), frame, x, (y - 0.38) / 2, s * 0.42); leg.rotation.x = s * -0.12; stand.add(leg); }
+    stand.add(mesh(box(0.3, 0.14, 0.95, 0.03), frame, x, y - 0.58, 0), mesh(box(0.34, 0.1, 1.7, 0.03), frame, x, 0.05, 0));
+  }
+  stand.add(mesh(box(5.4, 0.1, 0.16, 0.03), frame, -0.8, 0.06, 0));
+  return { group: G, stand, ground: y, fly: 2.15, plumes: [{ x: -5.7, y: 0, z: 0, r: 0.3 }], core: [core], nose: 5.87, length: 8.6, kind: 'missile', sea: true, view: [0.86, 0.13, 0.8], look: 1.6, verbs: ['Display', 'Sea skim'] };
+}
+
+export function akash() {
+  const R = 0.27, white = 0xe6e8ea, pitch = 0.66, M = new THREE.Group(), H = new THREE.Group(); H.rotation.z = -Math.PI / 2; M.add(H); H.updateMatrixWorld(true);
+  const paint = clearCoat(white, {}), dark = clearCoat(0x20262e, {}), fins = clearCoat(0xc6ccd3, panelMaps(93, { cols: 3, rows: 3 }));
+  const hull = body([[0.23, -4.3], [R, -4.1], [R, 2.55]], white, 91); H.add(hull);
+  H.add(mesh(lathe([[R, 2.56], ...ogive(R, 2.6, 1.9, 18, 0.9)]), clearCoat(0x3a4048, {}, { roughness: 0.4 })));
+  H.add(ringBand(R, 2.55, 0.05), ringBand(R, 1.25, 0.1, 0xff9933), ringBand(R, 0.62, 0.04), ringBand(R, -2.7, 0.04), ringBand(R, -4.08, 0.1));
+  // Four ramjet air ducts run down the body between the wings
+  for (let i = 0; i < 4; i++) {
+    const a = i * Math.PI / 2, T = new THREE.Group(); T.position.set(Math.cos(a) * 0.345, 0, Math.sin(a) * 0.345);
+    T.add(mesh(lathe([[0.02, -3.35], [0.1, -2.75], [0.112, -2.5], [0.112, 0.2], [0.1, 0.4], [0.088, 0.4], [0.08, 0.1]], 36), paint), mesh(new THREE.CylinderGeometry(0.086, 0.08, 0.34, 32, 1, true), darkDuct(), 0, 0.22, 0), mesh(lathe([[0.001, 0.06], [0.082, 0.06]], 32), darkDuct()));
+    T.add(mesh(lathe([[0.05, 0.06], [0.045, 0.36], [0.001, 0.56]], 28), dark)); H.add(T);
+  }
+  finSet(H, [{ s: 0.24, le: 1.2, te: 0, t: 0.1 }, { s: 0.92, le: 0.42, te: 0.1, t: 0.04 }, { s: 0.95, le: 0.36, te: 0.12, t: 0.03 }], -1.15, fins);
+  finSet(H, [{ s: 0.24, le: 0.95, te: 0, t: 0.09 }, { s: 0.82, le: 0.45, te: 0, t: 0.035 }], -4.1, fins);
+  for (const s of [1, -1]) {
+    M.add(decal(hull, lettering('AKASH'), new THREE.Vector3(1.88, 0.02, s * R), new THREE.Vector3(0, 0, s), new THREE.Vector3(0.78, 0.23, 0.3)));
+    M.add(decal(hull, flag(), new THREE.Vector3(0.93, 0.02, s * R), new THREE.Vector3(0, 0, s), new THREE.Vector3(0.3, 0.2, 0.3)));
+  }
+  const core = rearNozzle(M, -4.25, 0.2, 0.3);
+  // Triple launcher. The outer rounds stay on their rails when the middle one leaves.
+  const stand = new THREE.Group(), arm = new THREE.Group(), olive = clearCoat(0x4a5238, panelMaps(97, { cols: 6, rows: 5 }), { roughness: 0.6, clearcoatRoughness: 0.25 }), steel = metal(0x8d959e, 0.35), y = 3.55;
+  arm.position.y = y; arm.rotation.z = pitch; stand.add(arm);
+  for (const z of [-1.5, 0, 1.5]) {
+    arm.add(mesh(box(7.4, 0.2, 0.2, 0.03), olive, -0.5, -0.68, z));
+    for (const x of [1.0, -3.75]) arm.add(mesh(box(0.3, 0.34, 0.1, 0.02), steel, x, -0.43, z));
+    if (z) { const c = M.clone(); c.position.z = z; c.traverse(o => { if (o.material === core.material) o.material = core.material.clone(); }); arm.add(c); }
+  }
+  for (const x of [1.9, -1.0, -3.4]) arm.add(mesh(box(0.24, 0.2, 3.5, 0.03), olive, x, -0.86, 0));
+  for (const s of [1, -1]) {
+    const yoke = mesh(box(0.7, 1.75, 0.22, 0.05), olive, -0.35, 1.55, s * 0.95); stand.add(yoke);
+    const a = new THREE.Vector3(0.9, 0.75, s * 0.5), b = new THREE.Vector3(1.9, -0.9, s * 0.5).applyAxisAngle(new THREE.Vector3(0, 0, 1), pitch).add(new THREE.Vector3(0, y, 0)), d = b.clone().sub(a);
+    for (const [r, k, m] of [[0.1, 0.55, olive], [0.06, 1, steel]]) { const c = mesh(cyl(r, r, d.length() * k, 24), m); c.position.copy(a).addScaledVector(d, k / 2); c.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize()); stand.add(c); }
+  }
+  const pin = mesh(cyl(0.16, 0.16, 2.3, 28), steel, -0.35, 2.3, 0); pin.rotation.x = Math.PI / 2; stand.add(pin);
+  stand.add(mesh(lathe([[0.01, 0.42], [1.45, 0.42], [1.45, 0.72], [0.01, 0.72]]), olive), mesh(box(4.4, 0.34, 3.0, 0.06), olive, -0.2, 0.27, 0));
+  for (const x of [-2.1, 1.7]) for (const s of [1, -1]) stand.add(mesh(box(0.2, 0.2, 1.1, 0.03), olive, x, 0.28, s * 1.9), mesh(cyl(0.08, 0.08, 0.5, 20), steel, x, 0.28, s * 2.35), mesh(cyl(0.3, 0.34, 0.07, 28), steel, x, 0.035, s * 2.35));
+  return { group: M, stand, ground: y, fly: y, plumes: [{ x: -4.5, y: 0, z: 0, r: 0.22 }], core: [core], nose: 4.5, length: 11, kind: 'missile', pitch, view: [0.5, 0.05, 1], look: 3.1, verbs: ['On launcher', 'Launch'] };
+}
+
+export const MODELS = { tejas, amca, brahmos, akash, pslv, lvm3, agnibaan, vikram1, lander, capsule, satellite };

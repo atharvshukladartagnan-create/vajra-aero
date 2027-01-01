@@ -975,6 +975,8 @@ elif page == "BrahMos Missile":
       <div class="spec-item"><span class="spec-val">{sp['altitude_sea_skim']} m</span><span class="spec-label">Sea Skim</span></div>
     </div>
     """, unsafe_allow_html=True)
+    hangar("brahmos", "BrahMos", "Press Sea skim to fly it over the water" if "Hypersonic" not in brahmos_variant
+        else "Shown with the current BrahMos body. The BrahMos-II design is not public.", mach=sp["speed_mach"])
     st.markdown('<p class="section-header">BrahMos — World\'s Fastest Cruise Missile</p>', unsafe_allow_html=True)
     with st.expander("About BrahMos"):
         st.markdown(f"Joint India-Russia supersonic cruise missile. Named after rivers **Brahma**putra (India) and **Mos**kva (Russia). A **{sp['engine'].lower()}** engine sustains Mach {sp['speed_mach']} cruise speed — the fastest cruise missile in operational service.")
@@ -1189,6 +1191,7 @@ elif page == "Akash Missile":
     </div>
     """, unsafe_allow_html=True)
 
+    hangar("akash", "Akash", "Press Launch to fire the middle missile", mach=2.5)
     st.markdown('<p class="section-header">Akash — Surface to Air Missile System</p>', unsafe_allow_html=True)
     with st.expander("About Akash"):
         st.markdown("India's indigenous medium-range surface-to-air missile, developed by DRDO. Uses a ramjet sustainer for sustained Mach 2.5 flight. The Rajendra phased array radar tracks multiple targets simultaneously. Akash can engage targets from treetop height up to 20 km altitude, out to 30 km range. In service with both the Indian Army and Air Force.")

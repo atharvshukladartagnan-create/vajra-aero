@@ -33,7 +33,7 @@ Fly the **Tejas** through its Mach envelope and watch the shockwave cone form. L
 
 ## 3D Hangar
 
-Ten pages open with a real-time 3D model in its own setting: jets on a wet runway at sunset, rockets on a floodlit pad, the Vikram lander on the Moon, Gaganyaan and a satellite above Earth. The satellite tracker has a live globe. Clear coat paint, planar reflections and motion blur, all in the browser.
+Twelve pages open with a real-time 3D model in its own setting: jets on a wet runway at sunset, BrahMos skimming the sea, Akash on its triple launcher, rockets on a floodlit pad, the Vikram lander on the Moon, Gaganyaan and a satellite above Earth. The satellite tracker has a live globe. Clear coat paint, planar reflections and motion blur, all in the browser.
 
 To change it: edit `hangar/src`, then run `npm ci && npm run build` in `hangar`. The built files in `hangar/dist` are what the app loads.
 

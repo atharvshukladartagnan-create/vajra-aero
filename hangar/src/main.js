@@ -22,9 +22,10 @@ let app = null;
 // along the direction of travel, which is analytic motion blur for the ground.
 const floorShader = {
   name: 'WetFloor',
-  uniforms: { color: { value: null }, tDiffuse: { value: null }, textureMatrix: { value: null }, uShift: { value: 0 }, uSmear: { value: 0 }, uMirror: { value: 1 }, uRunway: { value: 1 }, uFade: { value: 1 }, uTexel: { value: new THREE.Vector2(1 / 1024, 1 / 512) } },
+  uniforms: { color: { value: null }, tDiffuse: { value: null }, textureMatrix: { value: null }, uShift: { value: 0 }, uSmear: { value: 0 }, uMirror: { value: 1 }, uRunway: { value: 1 }, uFade: { value: 1 }, uSea: { value: 0 }, uTime: { value: 0 }, uTexel: { value: new THREE.Vector2(1 / 1024, 1 / 512) } },
   vertexShader: 'uniform mat4 textureMatrix;varying vec4 vUv;varying vec3 vW;void main(){vUv=textureMatrix*vec4(position,1.);vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}',
-  fragmentShader: `uniform sampler2D tDiffuse;uniform float uShift,uSmear,uMirror,uRunway,uFade;uniform vec2 uTexel;varying vec4 vUv;varying vec3 vW;${NOISE}
+  fragmentShader: `uniform sampler2D tDiffuse;uniform float uShift,uSmear,uMirror,uRunway,uFade,uSea,uTime;uniform vec2 uTexel;varying vec4 vUv;varying vec3 vW;${NOISE}
+  float swell(vec2 q){return vn(q*vec2(.3,.42)+uTime*.25)+.45*vn(q*1.15-uTime*.5)+.16*vn(q*3.7+uTime);}
   float bx(float x,float a,float b){return smoothstep(a-.03,a+.03,x)-smoothstep(b-.03,b+.03,x);}
   void main(){
     vec3 acc=vec3(0.);float wet=0.;
@@ -43,6 +44,17 @@ const floorShader = {
     for(int i=0;i<12;i++){float a=float(i)*2.39996,r=sqrt((float(i)+.5)/12.)*rad;refl+=min(texture2D(tDiffuse,uv+ripple+vec2(cos(a),sin(a)*1.7)*r*uTexel).rgb,vec3(6.));}
     refl/=12.;
     vec3 c=acc+refl*uMirror*clamp(fr*.8+.07+.15*wet,0.,.85)*mix(.4,1.,wet);
+    if(uSea>0.){
+      // Open water: wave slopes bend the mirror image, crests and the pressure wake break white.
+      vec3 h=vec3(0.);for(int i=0;i<4;i++){vec2 q=vec2(vW.x+uShift+(float(i)/3.-.5)*uSmear,vW.z);h+=vec3(swell(q),swell(q+vec2(.12,0.)),swell(q+vec2(0.,.12)))/4.;}
+      float far=1./(1.+length(cameraPosition-vW)*.045);vec2 g=(h.yz-h.x)/.12;vec3 N=normalize(vec3(-g.x*.62*far,1.,-g.y*.62*far));
+      float f2=.03+.97*pow(1.-clamp(dot(N,V),0.,1.),5.);vec2 off=vec2(N.x,N.z*1.6)*.11;vec3 rs=vec3(0.);
+      for(int i=0;i<6;i++){float a=float(i)*2.39996,r=sqrt((float(i)+.5)/6.)*3.;rs+=min(texture2D(tDiffuse,clamp(uv+off+vec2(cos(a),sin(a)*2.)*r*uTexel,vec2(.002),vec2(.998))).rgb,vec3(5.))/6.;}
+      vec3 w=mix(vec3(.004,.022,.034),vec3(.01,.07,.08),smoothstep(.7,1.35,h.x))+rs*uMirror*(f2*.72+.03)*vec3(.86,.95,1.);
+      float back=max(4.5-vW.x,0.),wake=exp(-pow(vW.z/(.45+back*.15),2.))*smoothstep(0.,3.,back)*exp(-back*.05),fm=vn(vec2((vW.x+uShift)*.5,vW.z*5.))*.6+vn(vec2((vW.x+uShift)*1.7,vW.z*11.))*.4;
+      w+=vec3(.62,.55,.52)*(smoothstep(.3,.72,fm)*wake*1.15+smoothstep(1.05,1.36,h.x)*(.3+.7*fm)*.3*far);
+      c=mix(c,w,uSea);
+    }
     float d=length(vW.xz);float a=(1.-smoothstep(40.,170.,d))*uFade;
     gl_FragColor=vec4(c,a);
   }`,
@@ -69,7 +81,7 @@ const gradeShader = {
 };
 
 function plume(p, kind) {
-  const jet = kind === 'jet', L = jet ? 5.2 : p.r * 13;
+  const jet = kind === 'jet' || kind === 'missile', L = jet ? 5.2 : p.r * 13;
   const g = new THREE.CylinderGeometry(p.r * (jet ? 0.95 : 0.85), p.r * (jet ? 0.18 : 1.7), L, 32, 40, true); g.translate(0, -L / 2, 0); g.rotateX(Math.PI);
   const m = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
@@ -159,18 +171,18 @@ class Hangar {
     if (this.m) this.frameModel(this.aspectWas && Math.abs(this.aspectWas - this.cam.aspect) > 0.25); this.aspectWas = this.cam.aspect;
   }
   load(name) {
-    if (this.m) { this.scene.remove(this.rig); this.rig.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) { for (const k of ['map', 'normalMap', 'roughnessMap']) o.material[k]?.dispose(); o.material.dispose(); } }); }
+    if (this.m) { this.scene.remove(this.rig, this.stand); for (const g of [this.rig, this.stand]) g.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) { for (const k of ['map', 'normalMap', 'roughnessMap']) o.material[k]?.dispose(); o.material.dispose(); } }); }
     const m = this.m = MODELS[name](), rig = this.rig = new THREE.Group(); rig.add(m.group);
     this.plumes = m.plumes.map(p => { const o = plume(p, m.kind); rig.add(o); return o; });
-    this.scene.add(rig); this.world.set(m.kind); this.resize(); if (m.sats && state.sats) m.sats(state.sats); this.alt = m.ground; rig.position.y = m.ground;
+    this.stand = m.stand || new THREE.Group(); this.scene.add(rig, this.stand); this.world.set(m.kind); this.resize(); if (m.sats && state.sats) m.sats(state.sats); this.alt = m.ground; rig.position.y = m.ground;
     this.fu.uRunway.value = m.kind === 'jet' ? 1 : 0; this.ctl.autoRotate = state.spin; this.frameModel(true);
   }
   frameModel(reset) {
     if (!reset) return;
     const k = this.m.kind, tall = k === 'rocket', wide = Math.pow(Math.max(1, 1.75 / this.cam.aspect), 0.72);
-    const v = { jet: [0.98, 0.13, 0.8], rocket: [0.55, -0.02, 1], lander: [0.72, 0.17, 1.05], capsule: [0.3, 0.3, 1], satellite: [0.95, 0.3, 0.9], globe: onGlobe(17, 84).toArray() }[k];
+    const v = { jet: [0.98, 0.13, 0.8], rocket: [0.55, -0.02, 1], lander: [0.72, 0.17, 1.05], capsule: [0.3, 0.3, 1], satellite: [0.95, 0.3, 0.9], globe: onGlobe(17, 84).toArray(), missile: this.m.view }[k];
     const d = (tall ? 19.6 : this.m.length * (k === 'lander' ? 1.3 : 1.14) + 3.4) * (tall ? 1 : wide);
-    this.ctl.target.set(0, tall ? 5.0 : k === 'jet' ? 1.9 : k === 'lander' ? 2.2 : this.m.ground * 0.9, 0);
+    this.ctl.target.set(0, tall ? 5.0 : k === 'jet' ? 1.9 : k === 'lander' ? 2.2 : this.m.look ?? this.m.ground * 0.9, 0);
     this.cam.position.set(v[0], v[1], v[2]).normalize().multiplyScalar(d).add(this.ctl.target);
     this.ctl.minDistance = d * 0.35; this.ctl.maxDistance = d * 1.7; this.ctl.maxPolarAngle = this.world.wet ? 1.555 : k === 'lander' ? 1.5 : 3; this.ctl.update();
     this.intro = reduced ? 1 : 0; this.shot = this.cam.position.clone().sub(this.ctl.target);
@@ -182,29 +194,33 @@ class Hangar {
     // Lower the resolution on slower GPUs rather than dropping frames.
     this.slow = raw > 0.034 ? this.slow + 1 : Math.max(0, this.slow - 0.5);
     if (this.slow > 45 && this.dpr > 0.75) { this.dpr = Math.max(0.75, this.dpr - 0.25); this.slow = 0; this.resize(); }
-    const m = this.m, jet = m.kind === 'jet', rocket = m.kind === 'rocket', T = this.t;
-    const want = state.motion ? (jet ? 40 + state.mach * 190 : rocket ? 150 : m.kind === 'capsule' ? 210 : 0) : 0;
-    const e = 1 - Math.exp(-dt * (this.m.kind === 'rocket' ? 0.75 : 1.6)); this.speed += (want - this.speed) * e;
+    const m = this.m, jet = m.kind === 'jet', missile = m.kind === 'missile', flat = jet || missile, tilt = m.pitch || 0, rocket = m.kind === 'rocket', T = this.t;
+    const want = state.motion ? (flat ? 40 + Math.min(state.mach, 3) * 190 : rocket ? 150 : m.kind === 'capsule' ? 210 : 0) : 0;
+    const e = 1 - Math.exp(-dt * (this.m.kind === 'rocket' || this.m.pitch ? 0.75 : 1.6)); this.speed += (want - this.speed) * e;
     const go = state.motion ? 1 : 0; this.pow = (this.pow || 0) + (go - (this.pow || 0)) * e;
     this.shift += this.speed * dt; const smear = state.blur ? this.speed * SHUTTER : 0;
     this.alt += ((state.motion ? m.fly : m.ground) - this.alt) * e;
     const rig = this.rig; rig.position.y = this.alt + this.pow * Math.sin(T * 1.7) * 0.045;
-    rig.rotation.set(jet ? this.pow * Math.sin(T * 0.9) * 0.022 : 0, 0, jet ? this.pow * 0.035 : 0);
+    rig.rotation.set(jet ? this.pow * Math.sin(T * 0.9) * 0.022 : 0, 0, tilt + (jet ? this.pow * 0.035 : 0));
     if (m.kind === 'satellite') rig.rotation.y = T * 0.05 * (state.spin ? 1 : 0);
     if (m.legs) { m.legs.visible = this.pow < 0.55; m.legs.position.y = Math.min(0.9, this.pow * 1.5); }
     // Opening move: the camera sweeps in, then hands over to the turntable.
     if (this.intro < 1) { this.intro = Math.min(1, this.intro + dt / 3.2); const k = Math.pow(1 - this.intro, 3); this.cam.position.copy(this.shot).applyAxisAngle(this.cam.up, k * 0.95).multiplyScalar(1 + k * 0.55).add(this.ctl.target); }
     this.ctl.autoRotate = state.spin && this.intro >= 1; this.ctl.update();
     const drop = rocket || m.kind === 'capsule' ? this.pow : 0; this.floor.position.y = -drop * 9; this.shadow.position.y = 0.004 - drop * 9; this.tower.visible = rocket && drop < 0.8; this.tower.position.y = -drop * 26;
-    Object.assign(this.fu.uShift, { value: jet ? this.shift % 3600 : 0 }); this.fu.uSmear.value = jet ? smear : 0; this.fu.uFade.value = Math.max(0, 1 - drop * 1.25); this.fu.uMirror.value = state.mirror ? 1 : 0;
+    // Missiles leave their stand behind. Akash climbs, so the ground falls away with it.
+    const away = missile ? this.pow * this.pow * 62 : 0, sink = tilt ? away * Math.sin(tilt) : 0; this.stand.position.set(-away * Math.cos(tilt), -sink, 0); this.stand.visible = this.pow < 0.75;
+    if (missile) { this.floor.position.y = -sink; this.shadow.position.y = 0.004 - sink; }
+    this.fu.uSea.value = m.sea ? Math.min(1, Math.max(0, this.pow * 2.2 - 0.25)) : 0; this.fu.uTime.value = T % 1000;
+    Object.assign(this.fu.uShift, { value: flat ? this.shift % 3600 : 0 }); this.fu.uSmear.value = flat ? smear : 0; this.fu.uFade.value = Math.max(0, 1 - drop * 1.25); this.fu.uMirror.value = state.mirror ? 1 : 0;
     this.floor.visible = this.shadow.visible = this.world.wet && this.fu.uFade.value > 0.01;
-    this.world.update(T, this.pow, drop, this.cam, this.dpr, this.root.clientHeight || HEIGHT);
-    this.stream(jet, smear);
+    this.world.update(T, this.pow, drop, this.cam, this.dpr, this.root.clientHeight || HEIGHT, tilt ? this.stand.position : null);
+    this.stream(jet, flat, smear, tilt);
     const heat = jet ? this.pow * Math.min(1, 0.35 + state.mach * 0.6) : this.pow;
     for (const p of this.plumes) { p.visible = heat > 0.02; p.material.uniforms.uP.value = heat; p.material.uniforms.uT.value = T; p.scale.y = 0.25 + 0.75 * heat * (0.97 + 0.03 * Math.sin(T * 60)); }
     for (const c of m.core) c.material.color.setRGB(0.08 + heat * 6, 0.04 + heat * 2.4, 0.03 + heat * 0.9);
-    const super_ = jet && state.mach >= 1; this.cone.visible = super_ && this.pow > 0.03;
-    if (this.cone.visible) { const L = 19, a = Math.asin(1 / state.mach); this.cone.scale.set(L, L * Math.tan(a), L * Math.tan(a)); this.cone.position.set(m.nose, rig.position.y, 0); this.cone.material.uniforms.uA.value = this.pow; this.cone.material.uniforms.uT.value = T; }
+    const super_ = flat && state.mach >= 1; this.cone.visible = super_ && this.pow > 0.03;
+    if (this.cone.visible) { const L = 19, a = Math.asin(1 / state.mach); this.cone.scale.set(L, L * Math.tan(a), L * Math.tan(a)); this.cone.rotation.z = tilt; this.cone.position.set(m.nose * Math.cos(tilt), rig.position.y + m.nose * Math.sin(tilt), 0); this.cone.material.uniforms.uA.value = this.pow; this.cone.material.uniforms.uT.value = T; }
     if (m.kind === 'capsule') this.reentry(T);
     // Per object velocity buffer
     this.cam.updateMatrixWorld(); this.scene.updateMatrixWorld();
@@ -233,8 +249,8 @@ class Hangar {
     }
     const u = this.m.glow.material.uniforms; u.uA.value = this.pow; u.uT.value = T; this.m.glow.visible = this.pow > 0.02;
   }
-  stream(jet, smear) {
-    const M = new THREE.Matrix4(), S = 12, n = this.lights.count / 2;
+  stream(jet, flat, smear, tilt) {
+    const M = new THREE.Matrix4(), turn = new THREE.Matrix4().makeRotationZ(tilt).setPosition(0, tilt ? this.alt : 0, 0), S = 12, n = this.lights.count / 2;
     this.lights.visible = jet;
     if (jet) { for (let i = 0; i < n; i++) for (const s of [0, 1]) {
       const x = (i - n / 2) * S / 1 - (this.shift % S), f = Math.max(0, 1 - Math.abs(x) / 88);
@@ -243,7 +259,7 @@ class Hangar {
     const on = this.speed > 8 && this.m.kind !== 'satellite'; this.streaks.visible = on && !(this.m.kind === 'rocket' && this.pow < 0.6);
     if (on) { this.seeds.forEach(([u, a, q], i) => {
       const up = this.m.kind === 'capsule' ? 1 : -1, span = 70, k = ((u * span + this.shift * 1.0) % span) - span / 2, L = Math.max(0.15, smear * 0.75), w = 0.011;
-      if (jet) { const y = Math.abs(Math.sin(a)) * q + 0.6; M.makeScale(L, w, w); M.setPosition(-k, y, Math.cos(a) * q); }
+      if (flat) { const y = tilt ? Math.sin(a) * q : Math.abs(Math.sin(a)) * q + 0.6; M.makeScale(L, w, w); M.setPosition(-k, y, Math.cos(a) * q); M.premultiply(turn); }
       else { M.makeScale(w, L, w); M.setPosition(Math.cos(a) * q, 5 + up * k, Math.sin(a) * q); }
       this.streaks.setMatrixAt(i, M); }); this.streaks.instanceMatrix.needsUpdate = true; this.streaks.material.opacity = 0.3 * Math.min(1, this.speed / 120); }
   }
@@ -252,13 +268,14 @@ class Hangar {
 const VERB = { jet: ['Hangar', 'Low pass'], rocket: ['On pad', 'Ascent'], lander: ['Landed', 'Hover'], capsule: ['Display', 'Re-entry'], satellite: ['In orbit', null], globe: ['Globe', null] };
 function ui() {
   const k = app?.m?.kind; if (!k) return;
-  $('still').textContent = VERB[k][0]; $('move').textContent = VERB[k][1] || ''; $('move').hidden = !VERB[k][1];
+  const verb = app.m.verbs || VERB[k]; $('still').textContent = verb[0]; $('move').textContent = verb[1] || ''; $('move').hidden = !verb[1];
   $('still').setAttribute('aria-pressed', !state.motion); $('move').setAttribute('aria-pressed', state.motion);
   $('spin').setAttribute('aria-pressed', state.spin); $('blur').setAttribute('aria-pressed', state.blur); $('mirror').setAttribute('aria-pressed', state.mirror);
 }
 function apply(a) {
   if (!app) return;
-  if (a.model && a.model !== state.model) { state.model = a.model; state.motion = !!a.motion; app.speed = 0; app.pow = 0; app.load(a.model); $('title').textContent = a.title || ''; $('sub').textContent = a.subtitle || ''; }
+  if (a.model && a.model !== state.model) { state.model = a.model; state.motion = !!a.motion; app.speed = 0; app.pow = 0; app.load(a.model); }
+  $('title').textContent = a.title || ''; $('sub').textContent = a.subtitle || '';
   if (a.sats) { state.sats = a.sats; app.m?.sats?.(a.sats); }
   if (typeof a.mach === 'number') state.mach = a.mach;
   ui();
