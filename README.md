@@ -41,7 +41,7 @@ To change it: edit `hangar/src`, then run `npm ci && npm run build` in `hangar`.
 
 ## Interface
 
-The saffron button at the top right opens the full-screen menu. Controls opens the sliders for the page you are on. The code is in `ui/`: `shell.js` and `shell.css` are the top bar, menu and page curtain, `deck.js` is the Tejas flight deck, `chart.js` draws every chart, and `page.css` styles the rest. `hangar/src/home.js` is the home page, and `hangar/src/landing.js` is its opening screen, where each letter of VAJRA is a window on a film. The films are in `home/dist/film`, recorded from the 3D scenes with `hangar/film.cjs`. People who ask their device for less motion get instant changes instead of animations.
+The saffron button at the top right opens the full-screen menu. Controls opens the sliders for the page you are on. The code is in `ui/`: `shell.js` and `shell.css` are the top bar, menu and page curtain, `deck.js` is the Tejas flight deck, `chart.js` draws every chart, and `page.css` styles the rest. `hangar/src/home.js` is the home page, and `hangar/src/landing.js` is its opening screen, where machines fly in front of the word VAJRA and the pointer tears the picture open to show a drawing and an equation. The films are in `home/dist/film`. To make them again, run `npm run film` in `hangar`, then `hangar/film/record.cjs` and `hangar/film/join.sh`. People who ask their device for less motion get instant changes instead of animations.
 
 Type is set in Archivo by Omnibus-Type, under the SIL Open Font License (`hangar/assets/fonts/OFL.txt`). Other credits are in `ui/CREDITS.md`.
 

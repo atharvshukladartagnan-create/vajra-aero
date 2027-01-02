@@ -3,7 +3,7 @@
 The app stays on Streamlit, so the live address keeps working and every calculation still runs in the original Python. The custom parts are in JavaScript.
 
 ## Done
-- [x] Landing page: the letters of VAJRA are windows on five films, they stretch under the pointer, and scrolling flies through the J. Works without 3D
+- [x] Landing page: five machines fly in front of the word VAJRA. The pointer tears the picture open like liquid and shows the same moment as an engineering drawing with its equation. Letters change the machine with a shockwave, and holding the button breaks through into the Tejas story. Works without 3D, with a simpler look
 - [x] If 3D cannot start, pages show a picture and the real reason
 - [x] Scroll-driven home page: the camera travels round the aircraft, with callouts, a throttle, a sideways fleet gallery and a maths section
 - [x] Aircraft explorer with callouts

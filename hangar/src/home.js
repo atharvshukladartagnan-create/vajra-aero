@@ -1,4 +1,4 @@
-// Home page. It opens on the letters in landing.js, then scrolling flies the camera round the Tejas; the numbers come from Python, which
+// Home page. It opens on the living picture in landing.js, then scrolling flies the camera round the Tejas; the numbers come from Python, which
 // works out the whole Mach sweep once with the same function the simulator page uses.
 import * as THREE from 'three';
 import gsap from 'gsap';
@@ -104,10 +104,10 @@ function pick(i) {
 const trig = (trigger, o) => ScrollTrigger.create({ trigger, scroller, ...o });
 function story() {
   const T = (id, start = 'top 50%', end = 'bottom 50%') => trig(id, { start, end, onToggle: (s) => { if (s.isActive) enter(id.slice(1)); } });
-  T('#hero', 'top top'); T('#flight'); let tone = null, bare = null;
+  T('#hero', 'top top'); T('#flight'); let bare = null;
   trig('#hero', { start: 'top top', end: 'bottom bottom', onUpdate: (s) => { land.p = at.zoom = s.progress; } });
-  // Dark bar on the pale opening screen. The small VAJRA mark waits until the big one has gone.
-  const look = () => { const hero = zone === 'hero', ink = hero && at.zoom < 0.5, hide = hero && at.zoom < 0.4; if (ink !== tone && (hero || tone)) { tone = ink; post({ vajra: 'tone', ink }); } if (hide !== bare) { bare = hide; post({ vajra: 'mark', hide }); } $('#hero .pin').classList.toggle('gone', at.zoom > 0.04); $('#hero .pin').dataset.pale = at.zoom < 0.5 ? '1' : '0'; }; gsap.ticker.add(look); T('#parts'); T('#try'); T('#end', 'top 60%', 'bottom top');
+  // The small VAJRA mark waits until the big one has gone.
+  const look = () => { const hide = zone === 'hero' && at.zoom < 0.4; if (hide !== bare) { bare = hide; post({ vajra: 'mark', hide }); } $('#hero .pin').classList.toggle('gone', at.zoom > 0.04); }; gsap.ticker.add(look); T('#parts'); T('#try'); T('#end', 'top 60%', 'bottom top');
   trig('#flight', { start: 'top 60%', end: 'bottom bottom', onUpdate: (s) => {
     at.flight = s.progress; if (zone !== 'flight') return; const n = s.progress * 4; setBeat(n < 0.55 ? -1 : Math.min(3, Math.floor(n - 0.45)));
     want = n < 1.5 ? mix(0.3, 0.75, clamp(n / 1.5)) : n < 2.5 ? mix(0.9, 1.45, clamp((n - 1.5) / 0.8)) : mix(1.45, 1.8, clamp((n - 2.5) / 1.2));
@@ -131,6 +131,20 @@ function story() {
     const end = new SplitText('#end h2 span', { type: 'chars' }); gsap.fromTo(end.chars, { scaleY: 0, transformOrigin: '50% 100%' }, { scaleY: 1, ease: 'none', stagger: 0.05, scrollTrigger: { trigger: '#end', scroller, start: 'top 65%', end: 'bottom bottom', scrub: 0.4 } });
   }
   $$('#eqs li').forEach((li) => li.addEventListener('pointerenter', (e) => { const b = li.getBoundingClientRect(); li.style.setProperty('--from', e.clientY < b.top + b.height / 2 ? '0%' : '100%'); }));
+}
+
+/* ---- opening screen ---- */
+function announce(l) {
+  const h = $('#now strong'), p = $('#now p'); $('#now').dataset.go = l.page; if (reduced) { h.textContent = l.name; p.textContent = l.say; return; }
+  gsap.to(h, { duration: 0.75, overwrite: true, scrambleText: { text: l.name, chars: 'upperCase', speed: 0.7 } }); gsap.fromTo(h, { fontVariationSettings: '"wdth" 122' }, { fontVariationSettings: '"wdth" 72', duration: 1.1, ease: 'elastic.out(1,.55)' }); p.textContent = l.say; gsap.fromTo(p, { clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0% 0 0)', duration: 0.7, ease: 'power3.out', delay: 0.12 });
+}
+// Hold to build up speed, or press once and it runs by itself.
+function takeoff() {
+  const b = $('#launch'), bar = $('.fuel', b); let down = 0, auto = false, done = false; const fly = () => { const y = $('#flight').offsetTop + innerHeight * 0.95; lenis ? lenis.scrollTo(y, { duration: 2.9, easing: (q) => 1 - (1 - q) ** 3.2 }) : scroller.scrollTo({ top: y }); };
+  const start = () => { if (reduced) { fly(); return; } auto = done = false; down = performance.now(); land.hold(true); }, stop = () => { if (!down || auto || done) return; if (performance.now() - down < 260) auto = true; else land.hold(false); down = 0; };
+  b.addEventListener('pointerdown', (e) => { if (e.button) return; b.setPointerCapture?.(e.pointerId); start(); }); b.addEventListener('pointerup', stop); b.addEventListener('pointercancel', stop); b.addEventListener('contextmenu', (e) => e.preventDefault()); b.addEventListener('click', (e) => { if (e.detail === 0) { start(); auto = true; } });
+  const tick = () => { const t = land.thrust; bar.style.transform = `scaleX(${t.toFixed(3)})`; if (!done && land.held && t >= 1) { done = true; down = 0; land.hold(false); land.blast(); const r = b.getBoundingClientRect(); sparks(r.left + r.width / 2, r.top + r.height / 2); fly(); } }; gsap.ticker.add(tick);
+  const hero = $('#hero'); hero.addEventListener('pointermove', (e) => land.touch(e.clientX, e.clientY)); hero.addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') land.touch(e.clientX, e.clientY); });
 }
 
 /* ---- throttle ---- */
@@ -157,7 +171,7 @@ const EQS = [
 /* ---- start ---- */
 let shown = false, begun = false; function reveal() { if (shown) return; shown = true; document.body.classList.add('on'); land.enter(); }
 function begin(args) {
-  if (begun) return; begun = true; D = args.flight; land = new Landing($('#word'), $('#letters')); $('#alt').textContent = fmt(D.alt, 0); slots = $$('[data-v]');
+  if (begun) return; begun = true; D = args.flight; land = new Landing($('#word'), $('#letters'), announce); takeoff(); $('#alt').textContent = fmt(D.alt, 0); slots = $$('[data-v]');
   $('.track').innerHTML = args.fleet.map((f) => `<button class="card" type="button" data-go="${f.page}"><span class="pic"><img src="photos/${f.img}.webp" alt="" loading="lazy"></span><strong>${f.label}</strong><small>${f.group}</small></button>`).join('');
   $('#eqs').innerHTML = EQS.map(([e, t]) => `<li><b>${e}</b><span>${t}</span></li>`).join('');
   PARTS.forEach((p, i) => { const li = document.createElement('li'), b = document.createElement('button'); b.type = 'button'; b.textContent = p.name; b.onclick = () => pick(i); li.append(b); $('#partlist').append(li); });
@@ -168,7 +182,7 @@ function begin(args) {
   // The film fills in behind everything until the 3D is running, and stays if it never starts.
   let t0 = performance.now(), fade = 1, opened = false; const open = () => { if (opened) return; opened = true; post({ vajra: 'ready', model: 'home' }); setTimeout(reveal, parent === window ? 0 : 2500); };
   const show = () => { const n = performance.now(), dt = (n - t0) / 1000; t0 = n; const to = live && !app.lost ? 1 - clamp((at.zoom - 0.88) / 0.12) : 1; fade = at.zoom < 0.88 ? 1 : fade + (to - fade) * (1 - Math.exp(-dt * 9)); const need = fade > 0.01 && !at.over; $('#word').style.opacity = fade > 0.99 ? 1 : fade.toFixed(3); $('#word').style.visibility = need ? '' : 'hidden'; settle(Math.min(dt, 0.05)); land.mx = mouse.x; land.my = mouse.y; land.play(need && !document.hidden); if (need) land.frame(dt); requestAnimationFrame(show); }; show();
-  const frame = Promise.all([land.load((v) => step(0.1 + v * 0.45, 'Loading the films')), document.fonts.load('900 100px "Vajra Display"'), document.fonts.load('900 100px Archivo')]).catch(() => {}); step(0.1, 'Loading the films');
+  const frame = Promise.all([land.load((v) => step(0.1 + v * 0.45, 'Loading the films')), document.fonts.load('900 100px "Vajra Display"'), document.fonts.load('900 100px Archivo'), document.fonts.load('900 100px "Vajra Sums"', 'ρ')]).catch(() => {}); step(0.1, 'Loading the films');
   frame.then(() => {
     step(0.6, 'Starting 3D'); if (!reduced) { lenis = new Lenis({ wrapper: scroller, content: $('#flow'), lerp: 0.11 }); lenis.on('scroll', ScrollTrigger.update); gsap.ticker.add((t) => lenis.raf(t * 1000)); gsap.ticker.lagSmoothing(0); }
     throttle(); story(); pick(0);
