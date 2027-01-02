@@ -177,7 +177,7 @@ export class Hangar {
     this.last = performance.now(); r.setAnimationLoop((n) => this.frame(n));
   }
   resize() {
-    const w = this.root.clientWidth || 800, h = this.root.clientHeight || HEIGHT;
+    const w = this.root.clientWidth || 800, h = this.root.clientHeight || hooks.HEIGHT;
     this.r.setPixelRatio(this.dpr); this.r.setSize(w, h); this.composer.setPixelRatio(this.dpr); this.composer.setSize(w, h);
     this.velRT.setSize(Math.ceil(w * this.dpr / 2), Math.ceil(h * this.dpr / 2));
     this.cam.setViewOffset(w, h, 0, h * (this.m?.kind === 'rocket' ? 0.015 : this.m?.kind === 'lander' ? 0.07 : 0.04), w, h); this.cam.aspect = w / h; this.cam.updateProjectionMatrix();

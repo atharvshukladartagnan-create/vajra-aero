@@ -8,7 +8,7 @@ from sgp4.api import Satrec, WGS72
 from sgp4.api import jday
 from streamlit_autorefresh import st_autorefresh
 
-from vajra_ui import hangar, home, shell, show_chart
+from vajra_ui import hangar, home, shell, show_chart, show_cone, flight_deck
 
 st.set_page_config(page_title="VAJRA - Indian Aerospace Simulator", layout="wide", page_icon="⚡", initial_sidebar_state="collapsed")
 
@@ -196,9 +196,9 @@ if page == "Home":
 # ================================================================
 elif page == "HAL Tejas Mk1A":
     st.sidebar.markdown('<p class="section-header">Tejas Controls</p>', unsafe_allow_html=True)
-    mach = st.sidebar.slider("Mach Number", 0.1, 1.8, 0.8, 0.01,
+    mach = st.sidebar.slider("Mach Number", 0.1, 1.8, 0.8, 0.01, key="tejas_mach",
         help="Mach = speed / speed of sound. Tejas maxes out at Mach 1.8.")
-    altitude = st.sidebar.slider("Altitude (m)", 0, 16500, 5000, 100,
+    altitude = st.sidebar.slider("Altitude (m)", 0, 16500, 5000, 100, key="tejas_alt",
         help="Height above sea level. Tejas ceiling is 16,500 m.")
 
     temp, pressure_atm, rho, speed_of_sound = isa_atmosphere(altitude)
@@ -231,11 +231,13 @@ elif page == "HAL Tejas Mk1A":
     </div>
     """, unsafe_allow_html=True)
 
-    hangar("tejas", "HAL Tejas Mk1A", "Press Low pass, then raise Mach above 1 to see the shock cone", mach=mach)
-    st.markdown('<p class="section-header">Supersonic flight simulator</p>', unsafe_allow_html=True)
+    hangar("tejas", "HAL Tejas Mk1A", "Press Low pass, then push the throttle past Mach 1 to see the shock cone", mach=mach)
+    st.markdown('<p class="section-header">Take the controls</p>', unsafe_allow_html=True)
+    flight_deck({"mach": float(mach), "alt": int(altitude), "lift": round(lift / 1000, 2), "weight": round(weight / 1000, 2), "drag": round(drag / 1000, 2),
+                 "max": TEJAS_MAX_THRUST, "regime": regime.capitalize()}, {"mach": "tejas_mach", "alt": "tejas_alt"})
 
     with st.expander("About Tejas"):
-        st.markdown("India's indigenous Light Combat Aircraft. Adjust Mach and altitude in the sidebar to see how flight physics change in real time.")
+        st.markdown("India's indigenous Light Combat Aircraft. Move the throttle and altitude levers to see how flight physics change in real time.")
 
     st.markdown(f"""
     <div class="hud-card" style="display:flex; justify-content:space-around; flex-wrap:wrap;">
@@ -265,37 +267,11 @@ elif page == "HAL Tejas Mk1A":
         st.markdown('<p class="section-header">Shockwave (Mach Cone)</p>', unsafe_allow_html=True)
         if mach >= 1.0:
             half_angle = np.degrees(np.arcsin(1 / mach))
-            theta = np.radians(half_angle)
-            phi = np.linspace(0, 2 * np.pi, 60)
-            x_len = np.linspace(0, 8, 40)
-            PHI, X = np.meshgrid(phi, x_len)
-            R = X * np.tan(theta)
-            Y, Z = R * np.cos(PHI), R * np.sin(PHI)
-            intensity = min(1.0, (mach - 1.0) / 1.5)
-            fig1 = go.Figure()
-            fig1.add_trace(go.Surface(x=-X, y=Y, z=Z,
-                colorscale=[[0, f'rgba(255,153,51,{0.3+0.4*intensity})'],
-                            [0.5, f'rgba(255,180,80,{0.2+0.3*intensity})'],
-                            [1, f'rgba(255,210,120,{0.1+0.15*intensity})']],
-                showscale=False, opacity=0.6))
-            fig1.add_trace(go.Scatter3d(x=[0.3], y=[0], z=[0], mode='markers+text',
-                marker=dict(size=8, color=TEXT, symbol='diamond'),
-                text=[f'TEJAS M{mach:.1f}'], textposition='top center',
-                textfont=dict(color=TEXT, size=11)))
-            fig1.update_layout(
-                title=dict(text=f"3D Mach Cone — {half_angle:.1f}°",
-                    font=dict(color=CHART_TITLE, family='Archivo')),
-                scene=dict(
-                    xaxis=dict(backgroundcolor='rgb(10,18,36)', gridcolor=CHART_GRID, color=CHART_AXIS),
-                    yaxis=dict(backgroundcolor='rgb(10,18,36)', gridcolor=CHART_GRID, color=CHART_AXIS),
-                    zaxis=dict(backgroundcolor='rgb(10,18,36)', gridcolor=CHART_GRID, color=CHART_AXIS),
-                    bgcolor='rgb(10,18,36)', aspectmode='data'),
-                paper_bgcolor='rgba(0,0,0,0)', height=500, margin=dict(l=0, r=0, t=40, b=0))
-            show_chart(fig1)
+            show_cone(mach)
             with st.expander("How does a Mach cone work?"):
                 st.markdown(f"When Tejas flies faster than sound, air piles up into a cone-shaped shockwave behind the jet — like the V-wake behind a boat. At Mach {mach:.1f}, the cone half-angle is **{half_angle:.1f} degrees**. Faster = narrower cone.")
         else:
-            st.markdown(f'<div class="hud-card" style="text-align:center;padding:60px 20px;"><p style="font-family:Archivo,sans-serif;color:{MUTED};letter-spacing:1px;">NO SHOCKWAVE<br><span style="font-size:0.8rem;color:{MUTED};">Increase Mach above 1.0 to see the Mach cone form</span></p></div>', unsafe_allow_html=True)
+            show_cone(mach)
 
     with col2:
         st.markdown('<p class="section-header">Sonic Boom Pressure (N-Wave)</p>', unsafe_allow_html=True)
@@ -323,7 +299,7 @@ elif page == "HAL Tejas Mk1A":
         fig2.update_layout(title=dict(text=tt, font=dict(color=CHART_TITLE, family='Archivo', size=13)),
             xaxis_title="Position", yaxis_title="P / P∞")
         plotly_layout(fig2, height=500)
-        show_chart(fig2)
+        show_chart(fig2, "Illustrative")
         if mach >= 1.0:
             with st.expander("What is an N-wave?"):
                 st.markdown("A sonic boom sounds like a double bang. Pressure spikes up (front shock), drops below normal, then spikes again (rear shock). This **N-shape** is why it's called an N-wave. The dashed line is normal atmospheric pressure.")
@@ -440,7 +416,7 @@ elif page == "HAL Tejas Mk1A":
             font=dict(color='#fca5a5', size=12, family='Archivo'), showarrow=True, arrowcolor=RED)
         plotly_layout(fig7, height=350)
         fig7.update_layout(xaxis=dict(title="Lateral Distance (km)"), yaxis=dict(title="Overpressure"))
-        show_chart(fig7)
+        show_chart(fig7, "Illustrative")
         with st.expander("How wide is the boom?"):
             st.markdown(f"Everyone inside this **{bw:.1f} km wide** strip on the ground hears the sonic boom. The peak is directly below the jet. Higher altitude = wider but weaker boom. Lower altitude = narrower but louder.")
 
@@ -575,7 +551,7 @@ elif page == "Chandrayaan 3":
                 font=dict(color=CHART_TITLE, family='Archivo', size=13)),
             xaxis=dict(tickangle=-30), yaxis_title="Delta-V (m/s)")
         plotly_layout(fig_dv, height=380)
-        show_chart(fig_dv)
+        show_chart(fig_dv, "Reference values")
 
         total_dv = sum(dv_vals)
         st.markdown(f"""
@@ -694,7 +670,7 @@ elif page == "Chandrayaan 3":
                 font=dict(color=CHART_TITLE, family='Archivo', size=12)),
                 xaxis=dict(tickangle=-30), yaxis_title="Delta-V (m/s)")
             plotly_layout(fig_ldv, height=380)
-            show_chart(fig_ldv)
+            show_chart(fig_ldv, "Reference values")
 
         total_lunar_dv = sum(dv_lunar_vals)
         st.markdown(f"""
@@ -728,7 +704,7 @@ elif page == "Chandrayaan 3":
                     font=dict(color=CHART_TITLE, family='Archivo', size=12)),
                     xaxis_title="Time (s)", yaxis_title="Altitude (km)")
                 plotly_layout(fig_da, height=380)
-                show_chart(fig_da)
+                show_chart(fig_da, "Illustrative")
 
             with dc2:
                 fig_dv2 = go.Figure()
@@ -738,7 +714,7 @@ elif page == "Chandrayaan 3":
                     font=dict(color=CHART_TITLE, family='Archivo', size=12)),
                     xaxis_title="Time (s)", yaxis_title="Horizontal Velocity (m/s)")
                 plotly_layout(fig_dv2, height=380)
-                show_chart(fig_dv2)
+                show_chart(fig_dv2, "Illustrative")
 
             with st.expander("How does powered descent work?"):
                 st.markdown("The hardest part of the mission. Vikram must kill 1.68 km/s of horizontal velocity while dropping 25 km, using only its onboard fuel and autonomous guidance. At 800m it hovers, scans the surface with hazard detection cameras, picks a safe spot, and descends vertically. The final 2 meters are in free fall at less than 2 m/s. Chandrayaan 2's Vikram lander failed at this exact phase in 2019.")
@@ -962,7 +938,7 @@ elif page == "BrahMos Missile":
         font=dict(color=CHART_TITLE, family='Archivo', size=14)),
         xaxis_title="Range (km)", yaxis_title="Altitude (km)")
     plotly_layout(fig_bm, height=450)
-    show_chart(fig_bm)
+    show_chart(fig_bm, "Illustrative")
     with st.expander("Flight phases explained"):
         st.markdown(f"**3 phases:** (1) **Climb** — solid booster fires, missile climbs to {cruise_alt/1000:.0f} km, booster drops, {sp['engine'].lower()} ignites. (2) **Cruise** — sustained Mach {sp['speed_mach']} flight. (3) **Terminal dive** — missile drops to just {sea_skim_alt}m above sea (sea-skimming), nearly invisible to ship radar.")
     st.markdown(f"""
@@ -1046,7 +1022,7 @@ elif page == "AMCA Stealth Fighter":
             yaxis=dict(autorange='reversed'))
         plotly_layout(fig_rcs, height=400)
         fig_rcs.update_layout(margin=dict(l=100, r=80))
-        show_chart(fig_rcs)
+        show_chart(fig_rcs, "Estimates")
         with st.expander("Why log scale?"):
             st.markdown("RCS values span 5 orders of magnitude: from 10 m² (Su-30) down to 0.0001 m² (F-22). A log scale lets you see all of them on one chart. Each grid line is 10x smaller than the previous one.")
 
@@ -1093,7 +1069,7 @@ elif page == "AMCA Stealth Fighter":
         paper_bgcolor='rgba(0,0,0,0)', height=500, showlegend=True,
         legend=dict(font=dict(color=MUTED, size=11)),
         title=dict(text="RCS vs Aspect Angle (Tejas vs AMCA)", font=dict(color=CHART_TITLE, family='Archivo', size=14)))
-    show_chart(fig_ang)
+    show_chart(fig_ang, "Illustrative")
     with st.expander("Reading the radar pattern"):
         st.markdown("0° is head-on (nose), 180° is tail-on. Stealth aircraft are designed to minimize the frontal RCS since that's the angle an enemy sees first. AMCA's angular shaping deflects radar energy to the sides instead of bouncing it back. Notice how AMCA's pattern is dramatically smaller than Tejas at every angle.")
 
@@ -1184,7 +1160,7 @@ elif page == "Akash Missile":
         font=dict(color=CHART_TITLE, family='Archivo', size=14)),
         xaxis_title="Range (km)", yaxis_title="Altitude (km)")
     plotly_layout(fig_int, height=450)
-    show_chart(fig_int)
+    show_chart(fig_int, "Illustrative")
 
     with st.expander("Proportional navigation explained"):
         st.markdown("The missile measures the angle to the target (line of sight). If the angle is changing, the missile turns proportionally to kill that rotation. When the angle stops changing, the missile is on a collision course. This is mathematically proven to be the optimal guidance law for constant-speed engagements.")
@@ -1227,7 +1203,7 @@ elif page == "Akash Missile":
         font=dict(color=CHART_TITLE, family='Archivo', size=14)),
         xaxis_title="Range (km)", yaxis_title="Altitude (km)")
     plotly_layout(fig_env, height=400)
-    show_chart(fig_env)
+    show_chart(fig_env, "Illustrative")
     env_status = "INSIDE KILL ZONE" if in_envelope else "OUTSIDE ENVELOPE"
     env_class = "alert-boom" if in_envelope else "alert-normal"
     st.markdown(f'<div class="alert-box {env_class}">Target is <b>{env_status}</b> at {target_range_km} km range, {target_alt_km} km altitude</div>', unsafe_allow_html=True)
@@ -1457,7 +1433,7 @@ elif page == "Compare Platforms":
         legend=dict(font=dict(color=MUTED)))
     plotly_layout(fig_comp, height=400)
     fig_comp.update_layout(xaxis=dict(range=[-118, 118]))
-    show_chart(fig_comp)
+    show_chart(fig_comp, "Reference values")
 
     st.markdown("---")
     st.markdown('<p class="section-header">Speed Comparison</p>', unsafe_allow_html=True)
@@ -1472,7 +1448,7 @@ elif page == "Compare Platforms":
         font=dict(color=CHART_TITLE, family='Archivo', size=13)),
         yaxis_title="Speed (m/s)", xaxis=dict(tickangle=-30))
     plotly_layout(fig_speed, height=400)
-    show_chart(fig_speed)
+    show_chart(fig_speed, "Reference values")
 
 
 # ================================================================
@@ -2157,7 +2133,7 @@ elif page == "Live Satellite Tracker":
             paper_bgcolor=CHART_BG,
             height=550,
         )
-        show_chart(fig_map)
+        show_chart(fig_map, "Live data" if is_live else "Stored orbits")
 
         st.markdown("---")
         col1, col2 = st.columns(2)
@@ -2180,7 +2156,7 @@ elif page == "Live Satellite Tracker":
                 legend=dict(font=dict(color=TEXT, family='Archivo', size=12)),
             )
             plotly_layout(fig_pie, height=380)
-            show_chart(fig_pie)
+            show_chart(fig_pie, "Live data" if is_live else "Stored orbits")
 
         with col2:
             st.markdown('<p class="section-header">Speed vs Altitude</p>', unsafe_allow_html=True)
@@ -2213,7 +2189,7 @@ elif page == "Live Satellite Tracker":
                     yaxis=dict(title="Speed (km/s)"),
                 )
                 plotly_layout(fig_sv, height=380)
-                show_chart(fig_sv)
+                show_chart(fig_sv, "Live data" if is_live else "Stored orbits")
 
         st.markdown("---")
         st.markdown('<p class="section-header">Satellite Details</p>', unsafe_allow_html=True)
@@ -2263,6 +2239,8 @@ elif page == "Mathematical Models":
          "The radar sizes of aircraft are estimates, because the real ones are secret. The pattern around each aircraft is a drawn shape, not a measurement."),
         ("Missile paths", "Illustrative", "Simple drawn paths", "BrahMos climbs, cruises and dives. Akash flies towards the point where the target will be.",
          "These show the idea of each flight. They are not real guidance or real performance."),
+        ("Landing on the Moon", "Illustrative", "Smooth curves", "The Vikram descent charts are drawn curves from 25 km and 1,680 m/s down to touchdown.",
+         "They are not worked out from engine thrust and are not ISRO’s flight data."),
         ("Coming back from orbit", "Calculated", "q = 1.83 × 10<sup>−4</sup> √(ρ / r) v³", "Steps the Gaganyaan capsule down through the air with drag, a little lift, heating and two sets of parachutes.",
          "Heat shield temperature is a rough straight-line estimate from the heating rate, capped at 3,500 °C."),
         ("Orbits", "Calculated", "v = √(GM (2 / r − 1 / a))", "Gives speed, period and the burn needed to change orbit around the Earth or Moon.", "The Earth and Moon are perfect spheres, and no other body pulls on the spacecraft."),

@@ -56,7 +56,7 @@ function direct(dt) {
 }
 
 /* ---- live numbers ---- */
-const row = (m) => clamp(Math.round((m - D.mach[0]) * 100), 0, D.mach.length - 1), fmt = (v, d) => v.toLocaleString('en-IN', { minimumFractionDigits: d, maximumFractionDigits: d });
+const row = (m) => clamp(Math.round((m - D.mach[0]) * 100), 0, D.mach.length - 1), fmt = (v, d) => v.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
 let shownRow = -1, slots = [];
 function numbers() {
   const i = row(mach); if (i === shownRow) return; shownRow = i;

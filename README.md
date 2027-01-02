@@ -13,7 +13,7 @@
 
 **11 platforms. 12 physics models. 5 mission challenges. Live satellite tracking.**
 
-Real engineering parameters. Real equations. Real time.
+Built on textbook equations, and every chart says where its numbers come from.
 
 [Launch App](https://vajra-hal-tejas.streamlit.app) | [Features](#features) | [Physics](#physics-models) | [Run Locally](#run-locally)
 
@@ -23,7 +23,7 @@ Real engineering parameters. Real equations. Real time.
 
 ## What is VAJRA?
 
-An interactive simulator that lets you explore the real physics behind India's most advanced aerospace systems. Not animations. Not approximations. Actual engineering models running in your browser.
+An interactive simulator for exploring the physics behind India's most advanced aerospace systems, using simplified models you can read and check.
 
 Fly the **Tejas** through its Mach envelope and watch the shockwave cone form. Launch a **PSLV** through 4 stage separations. Guide an **Akash missile** to intercept. Bring **Gaganyaan** home through the re-entry corridor without killing the crew. Track **Indian satellites** moving across the globe in real time.
 
@@ -41,9 +41,9 @@ To change it: edit `hangar/src`, then run `npm ci && npm run build` in `hangar`.
 
 ## Interface
 
-The saffron button at the top right opens the full-screen menu. Controls opens the sliders for the page you are on. The code is in `ui/`: `shell.js` and `shell.css` are the top bar, menu and page curtain, and `page.css` styles everything under the 3D view. People who ask their device for less motion get instant changes instead of animations.
+The saffron button at the top right opens the full-screen menu. Controls opens the sliders for the page you are on. The code is in `ui/`: `shell.js` and `shell.css` are the top bar, menu and page curtain, `deck.js` is the Tejas flight deck, `chart.js` draws every chart, and `page.css` styles the rest. `hangar/src/home.js` is the home page. People who ask their device for less motion get instant changes instead of animations.
 
-Type is set in Archivo by Omnibus-Type, under the SIL Open Font License (`hangar/assets/fonts/OFL.txt`).
+Type is set in Archivo by Omnibus-Type, under the SIL Open Font License (`hangar/assets/fonts/OFL.txt`). Other credits are in `ui/CREDITS.md`.
 
 ## Features
 
@@ -99,7 +99,7 @@ Not a quiz. Not multiple choice. You set the parameters, the physics decides if 
 
 ## Physics Models
 
-Every simulation uses published equations from aerospace engineering. Nothing is faked.
+Most charts are calculated from published equations. A few are drawn curves that show an idea, and those are marked Illustrative. The maths page in the app lists every model and its limits.
 
 | Model | What It Does |
 |-------|-------------|
@@ -125,7 +125,7 @@ Every simulation uses published equations from aerospace engineering. Nothing is
 | **Python** | Core language |
 | **Streamlit** | Web framework + deployment |
 | **Three.js** | Real-time 3D scenes |
-| **Plotly** | Interactive 2D/3D data visualization |
+| **Plotly** | Describes each chart in Python; `ui/chart.js` draws it |
 | **NumPy** | Physics computations |
 | **SGP4** | Satellite orbit propagation |
 
@@ -134,11 +134,20 @@ Every simulation uses published equations from aerospace engineering. Nothing is
 ## Run Locally
 
 ```bash
-git clone https://github.com/atharvshukladartagnan-create/vajra-tejas.git
-cd vajra-tejas
+git clone https://github.com/atharvshukladartagnan-create/vajra-aero.git
+cd vajra-aero
 pip install -r requirements.txt
 streamlit run vajra.py
 ```
+
+---
+
+## Deploy
+
+1. On [share.streamlit.io](https://share.streamlit.io), choose **Create app** and pick this repository.
+2. Set the branch to `main` and the main file to `vajra.py`, then press **Deploy**.
+
+After that, every push to `main` updates the live app. If it still looks old, open **Manage app** and choose **Reboot app**. The built JavaScript is in the repository, so the server needs no Node.
 
 ---
 

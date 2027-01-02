@@ -1,5 +1,7 @@
 """Shared visuals for VAJRA: the 3D hangar viewer and one house style for every chart."""
 import base64
+import json
+import re
 from pathlib import Path
 
 import numpy as np
@@ -63,6 +65,7 @@ def _page_css():
 
 def shell():
     """Styles, top bar, full-screen menu and page curtain. Returns the page to draw."""
+    st.session_state["_charts"] = {}
     st.markdown(_page_css(), unsafe_allow_html=True)
     page = getattr(st.session_state.get("vajra_shell"), "page", None)
     page = page if page in _PAGES else "Home"
@@ -200,9 +203,127 @@ def _polish(fig):
         fig.update_layout(margin=dict(l=0, r=0, b=0))
 
 
-def show_chart(fig):
-    """Draw a figure in the house style. PNG export from the toolbar is 3x resolution."""
+_chart = st.components.v2.component("vajra_chart", css=_read("chart.css"), js=_read("chart.js"), isolate_styles=False)
+
+
+def _nums(v):
+    """Plain numbers rounded to six figures, thinned so no line sends more than about 700 points."""
+    out = [None if x is None or not np.isfinite(float(x)) else float(f"{float(x):.6g}") for x in v]
+    step = max(1, len(out) // 700)
+    return out if step == 1 else out[::step] + ([] if (len(out) - 1) % step == 0 else out[-1:])
+
+
+def _seq(v):
+    return list(v) if v is not None else []
+
+
+def _opaque(color):
+    """Faint lines tuned for the old background need a little more strength on the chart surface."""
+    return "rgba(246,241,231,0.45)" if isinstance(color, str) and color.startswith("rgba(255,255,255") else color
+
+
+def _axis(axis):
+    return {"title": (axis.title.text or "").replace("—", "-"), "log": axis.type == "log", "range": [float(v) for v in axis.range] if axis.range else None,
+            "hide": axis.showticklabels is False or axis.visible is False, "rev": axis.autorange == "reversed"}
+
+
+def _spec(fig, kind):
+    """Describe a figure for ui/chart.js, which does all the drawing."""
+    lay, first = fig.layout, fig.data[0].type
+    spec = {"title": re.sub("<[^>]+>", "", lay.title.text or "").replace("—", "-"), "kind": kind, "height": int(lay.height or 450), "key": [], "s": []}
+    names = [t for t in fig.data if t.name and t.showlegend is not False]
+    if len(names) > 1:
+        for t in names:
+            line = t.type == "scatterpolar" or (t.type == "scatter" and "lines" in (t.mode or ""))
+            color = t.line.color if line else t.marker.color
+            spec["key"].append({"n": t.name, "c": _opaque(color if isinstance(color, str) else _MARKS["#ff9933"]), "m": "" if line else "box" if t.type == "bar" else "dot"})
+    if first == "pie":
+        t = fig.data[0]
+        spec["s"] = [{"l": _seq(t.labels), "v": [int(v) for v in t["values"]], "c": _seq(t.marker.colors)}]
+        spec["key"] = [{"n": n, "c": c, "m": "box"} for n, c in zip(t.labels, t.marker.colors)]
+        return spec | {"t": "ring"}
+    if first == "scattergeo":
+        spec["s"] = [{"n": t.name, "lon": _nums(t.lon), "lat": _nums(t.lat), "tip": _seq(t.text), "c": t.marker.color, "size": t.marker.size or 8, "sym": t.marker.symbol or "circle"} for t in fig.data]
+        return spec | {"t": "map", "land": _land()}
+    if first == "scatterpolar":
+        spec["s"] = [{"n": t.name, "r": _nums(t.r), "a": _nums(t.theta), "c": t.line.color, "w": t.line.width or 2, "fc": t.fillcolor} for t in fig.data]
+        ang = lay.polar.angularaxis
+        return spec | {"t": "polar", "p": {"rot": ang.rotation or 0, "cw": ang.direction == "clockwise", "log": lay.polar.radialaxis.type == "log"}}
+
+    x, y = _axis(lay.xaxis), _axis(lay.yaxis)
+    spec |= {"t": "xy", "x": x, "y": y, "equal": bool(lay.xaxis.scaleanchor or lay.yaxis.scaleanchor), "over": lay.barmode == "overlay", "h": [], "v": [], "r": [], "n": [], "swap": False}
+    for t in fig.data:
+        if t.type == "bar":
+            flat = t.orientation == "h"
+            spec["s"].append({"t": "bar", "h": flat, "n": t.name or "", "x": _nums(t.x) if flat else _seq(t.x), "y": _seq(t.y) if flat else _nums(t.y),
+                              "c": [_opaque(c) for c in t.marker.color] if isinstance(t.marker.color, (list, tuple)) else _opaque(t.marker.color), "text": [str(v) for v in _seq(t.text)] or None})
+            continue
+        mode, fill = t.mode or "lines", {"tozeroy": "y", "tozerox": "x", "tonexty": "next", "toself": "self"}.get(t.fill, "")
+        tip = t.hovertext if t.hovertext is not None else None
+        color = t.marker.color if t.marker.color is not None else t.line.color
+        spec["s"].append({"t": "line", "n": t.name or "", "x": _nums(t.x), "y": _nums(t.y), "line": "lines" in mode, "dots": "markers" in mode, "fill": fill, "fc": t.fillcolor, "curve": _is_curve(t),
+                          "c": _opaque(t.line.color) or "#e07b1f", "w": t.line.width or 2, "dash": "" if t.line.dash in (None, "solid") else t.line.dash, "mc": color if isinstance(color, str) else _seq(color) or "#e07b1f",
+                          "size": float(t.marker.size or 10) if not isinstance(t.marker.size, (list, tuple)) else 10, "sym": t.marker.symbol or "circle", "text": [t.text] * len(t.x) if isinstance(t.text, str) else _seq(t.text) or None,
+                          "tp": t.textposition or "", "tip": [tip] * len(t.x) if isinstance(tip, str) else _seq(tip) or None, "mute": t.hoverinfo == "skip"})
+    main = spec["s"][0]
+    spec["swap"] = main["t"] == "line" and not main["curve"] and bool(np.all(np.diff([v for v in main["y"] if v is not None]) >= 0)) and not spec["equal"]
+    if spec["swap"]:
+        main["curve"] = True
+    labels = list(lay.annotations)
+
+    def label(match):
+        for a in labels:
+            if match(a):
+                labels.remove(a)
+                return a.text
+        return ""
+
+    for sh in lay.shapes:
+        if sh.type == "rect":
+            spec["r"].append({"x0": float(sh.x0), "x1": float(sh.x1), "c": sh.fillcolor, "label": label(lambda a: "domain" in str(a.yref) and a.x is not None and sh.x0 <= a.x <= sh.x1)})
+        elif sh.x0 == sh.x1:
+            spec["v"].append({"x": float(sh.x0), "c": _opaque(sh.line.color), "dash": sh.line.dash, "label": label(lambda a: "domain" in str(a.yref) and a.x == sh.x0)})
+        else:
+            spec["h"].append({"y": float(sh.y0), "c": _opaque(sh.line.color), "dash": sh.line.dash, "label": label(lambda a: "domain" in str(a.xref) and a.y == sh.y0)})
+    for a in labels:
+        dx, dy = "domain" in str(a.xref) or a.xref == "paper", "domain" in str(a.yref) or a.yref == "paper"
+        spec["n"].append({"x": float(a.x or 0), "y": float(a.y or 0), "dx": dx, "dy": dy, "t": a.text, "arrow": a.showarrow is not False, "ax": float(a.ax if a.ax is not None else -10), "ay": float(a.ay if a.ay is not None else -30)})
+    return spec
+
+
+@st.cache_data(show_spinner=False)
+def _land():
+    return json.loads(_read("land.json"))
+
+
+def _place(name, spec):
+    """Mount a drawing under a key that stays the same while sliders move, so it can bend instead of starting again."""
+    seen = st.session_state.setdefault("_charts", {})
+    seen[name] = seen.get(name, 0) + 1
+    _chart(key=f"chart-{name}-{seen[name]}", data=spec)
+
+
+def show_chart(fig, kind="Calculated"):
+    """Draw a figure in the house style. `kind` tells the reader where the numbers come from."""
     _polish(fig)
-    config = {"displaylogo": False, "modeBarButtonsToRemove": ["select2d", "lasso2d", "autoScale2d"],
-              "toImageButtonOptions": {"format": "png", "scale": 3, "filename": "vajra-chart"}}
-    st.plotly_chart(fig, use_container_width=True, theme=None, config=config)
+    spec = _spec(fig, kind)
+    name = "-".join([spec["t"], (spec.get("x") or {}).get("title", ""), (spec.get("y") or {}).get("title", ""), *[str(s.get("n", "")) for s in spec["s"]][:1]])
+    _place(re.sub(r"[^a-z]+", "-", name.lower()).strip("-"), spec)
+
+
+def show_cone(mach):
+    """Side view of the sound around the jet, with the cone at its real half-angle above Mach 1."""
+    _place("cone", {"t": "cone", "title": "Shock cone from the side" if mach >= 1 else "Sound around the jet", "kind": "Calculated", "height": 500, "key": [], "s": [], "mach": float(mach), "angle": round(float(np.degrees(np.arcsin(1 / max(mach, 1)))), 2)})
+
+
+_deck = st.components.v2.component("vajra_deck", css=_read("deck.css"), js=_read("deck.js"), isolate_styles=False)
+
+
+def flight_deck(readings, sliders):
+    """Instruments for the Tejas. Moving a lever writes to the sidebar slider of the same name, so there is one set of values."""
+    def moved(name):
+        value = getattr(st.session_state.get("tejas-deck"), name, None)
+        if value is not None:
+            st.session_state[sliders[name]] = type(readings[name])(value)
+
+    _deck(key="tejas-deck", data=readings, on_mach_change=lambda: moved("mach"), on_alt_change=lambda: moved("alt"))
