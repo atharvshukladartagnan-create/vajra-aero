@@ -159,21 +159,47 @@ TEJAS_MASS = 9800
 TEJAS_MAX_MACH = 1.8
 TEJAS_CEILING = 16500
 TEJAS_MAX_THRUST = 89.0
-TEJAS_DRAG_CD0 = 0.02
+# No drag data for the Tejas is public. These values and the method below are the "Tejas-class model" from the
+# flight mechanics notes at devendra-ghate.github.io/courses/afm (lecture 18), which builds it from the jet's size
+# with textbook methods (Sadraey 2017, Filippone 2012). It is an estimate, not Tejas data.
+TEJAS_CD0 = 0.017            # zero-lift drag coefficient below the drag rise
+TEJAS_K = 0.195              # drag due to lift below Mach 1
+TEJAS_LENGTH, TEJAS_SPAN, TEJAS_VOLUME = 13.2, 8.2, 25.7
+TEJAS_MDD = 0.93             # where the steep drag rise begins
+TEJAS_CL_LIMIT = 1.2         # assumed most lift the wing can give
+
+
+def tejas_zero_lift_drag(mach):
+    """Drag coefficient of the jet when its wing makes no lift."""
+    start = TEJAS_MDD - (0.1 / 80)**(1 / 3)
+
+    def rise(m):
+        return TEJAS_CD0 + 20 * max(m - start, 0)**4
+
+    def wave(m):
+        x = np.sqrt(m**2 - 1) * TEJAS_SPAN / TEJAS_LENGTH
+        shape = 1.17 * (1 + 0.75 * x) / (1 + 2 * x)
+        return TEJAS_CD0 + shape * 128 * TEJAS_VOLUME**2 / (np.pi * TEJAS_WING_AREA * TEJAS_LENGTH**4)
+
+    if mach <= TEJAS_MDD:
+        return rise(mach)
+    if mach >= 1.2:
+        return wave(mach)
+    # A smooth curve from one formula to the other, matching height and slope at both ends.
+    h = 1.2 - TEJAS_MDD
+    t = (mach - TEJAS_MDD) / h
+    slope_in, slope_out = 80 * (TEJAS_MDD - start)**3, (wave(1.2001) - wave(1.2)) / 0.0001
+    return (rise(TEJAS_MDD) * (1 + 2 * t) * (1 - t)**2 + h * slope_in * t * (1 - t)**2
+            + wave(1.2) * t**2 * (3 - 2 * t) + h * slope_out * t**2 * (t - 1))
 
 
 def tejas_forces(mach, altitude):
     """Dynamic pressure, drag and lift coefficients, drag, lift and weight in level flight."""
     _, _, rho, speed_of_sound = isa_atmosphere(altitude)
     q = 0.5 * rho * (mach * speed_of_sound)**2
-    if mach < 0.8:
-        cd = TEJAS_DRAG_CD0 + 0.06 * (mach**2)
-    elif mach < 1.2:
-        cd = TEJAS_DRAG_CD0 + 0.06 * (mach**2) + 0.2 * (mach - 0.8)**2
-    else:
-        cd = TEJAS_DRAG_CD0 + 0.06 * (mach**2) + 0.015 / (mach**2)
-
     cl = (TEJAS_MASS * 9.81) / (q * TEJAS_WING_AREA) if q > 0 else 0
+    k = (TEJAS_K**4 + (np.sqrt(max(mach**2 - 1, 0)) / 4)**4)**0.25
+    cd = tejas_zero_lift_drag(mach) + k * cl**2
     return q, cd, cl, q * TEJAS_WING_AREA * cd, q * TEJAS_WING_AREA * cl, TEJAS_MASS * 9.81
 
 
@@ -188,6 +214,7 @@ if page == "Home":
         "alt": HOME_ALT, "wing": TEJAS_WING_AREA, "mass": TEJAS_MASS, "thrust": TEJAS_MAX_THRUST, "mach": sweep,
         "speed": [round(float(m * isa_atmosphere(HOME_ALT)[3] * 3.6), 1) for m in sweep],
         "cl": [round(float(f[2]), 4) for f in forces], "cd": [round(float(f[1]), 5) for f in forces],
+        "slow": next(m for m, f in zip(sweep, forces) if f[2] <= TEJAS_CL_LIMIT),
         "drag": [round(float(f[3]) / 1000, 3) for f in forces], "weight": round(forces[0][5] / 1000, 1),
     })
 
@@ -233,7 +260,9 @@ elif page == "HAL Tejas Mk1A":
 
     hangar("tejas", "HAL Tejas Mk1A", "Press Low pass, then push the throttle past Mach 1 to see the shock cone", mach=mach)
     st.markdown('<p class="section-header">Take the controls</p>', unsafe_allow_html=True)
-    flight_deck({"mach": float(mach), "alt": int(altitude), "lift": round(lift / 1000, 2), "weight": round(weight / 1000, 2), "drag": round(drag / 1000, 2),
+    if cl > TEJAS_CL_LIMIT:
+        st.markdown(f'<div class="alert-box alert-warning">TOO SLOW — To stay level here the wing would need a lift coefficient of {cl:.1f}. This model assumes it can give about {TEJAS_CL_LIMIT}, so the real jet would stall. Fly faster or lower.</div>', unsafe_allow_html=True)
+    flight_deck({"slow": bool(cl > TEJAS_CL_LIMIT), "mach": float(mach), "alt": int(altitude), "lift": round(lift / 1000, 2), "weight": round(weight / 1000, 2), "drag": round(drag / 1000, 2),
                  "max": TEJAS_MAX_THRUST, "regime": regime.capitalize()}, {"mach": "tejas_mach", "alt": "tejas_alt"})
 
     with st.expander("About Tejas"):
@@ -360,12 +389,10 @@ elif page == "HAL Tejas Mk1A":
     with cd1:
         st.markdown('<p class="section-header">Drag vs Mach</p>', unsafe_allow_html=True)
         mr = np.linspace(0.1, 1.8, 300)
-        cdc = []
-        for m in mr:
-            if m < 0.8: c = TEJAS_DRAG_CD0 + 0.06*(m**2)
-            elif m < 1.2: c = TEJAS_DRAG_CD0 + 0.06*(m**2) + 0.2*(m-0.8)**2
-            else: c = TEJAS_DRAG_CD0 + 0.06*(m**2) + 0.015/(m**2)
-            cdc.append(c)
+        CD_TOP = 0.08
+        cdc = [tejas_zero_lift_drag(m) for m in mr]
+        total = [(m, tejas_forces(m, altitude)[1]) for m in mr]
+        total = [(m, c) for m, c in total if c <= CD_TOP]
         fig5 = go.Figure()
         fig5.add_vrect(x0=0.1, x1=0.8, fillcolor="rgba(74,222,128,0.03)", line_width=0,
             annotation_text="Subsonic", annotation_position="top left",
@@ -376,13 +403,15 @@ elif page == "HAL Tejas Mk1A":
         fig5.add_vrect(x0=1.2, x1=1.8, fillcolor="rgba(239,68,68,0.03)", line_width=0,
             annotation_text="Supersonic", annotation_position="top left",
             annotation_font=dict(color='rgba(239,68,68,0.4)', size=9))
-        fig5.add_trace(go.Scatter(x=mr, y=cdc, mode='lines', line=dict(color=ACCENT, width=2.5), name='CD'))
-        fig5.add_trace(go.Scatter(x=[mach], y=[cd], mode='markers', marker=dict(size=12, color=TEXT), name=f'CD={cd:.4f}'))
+        fig5.add_trace(go.Scatter(x=mr, y=cdc, mode='lines', line=dict(color='#3b8fe8', width=2.5), name='Without lift'))
+        fig5.add_trace(go.Scatter(x=[m for m, _ in total], y=[c for _, c in total], mode='lines', line=dict(color=ACCENT, width=2.5), name=f'Total at {altitude:,} m'))
+        if cd <= CD_TOP:
+            fig5.add_trace(go.Scatter(x=[mach], y=[cd], mode='markers', marker=dict(size=12, color=TEXT), name=f'You, CD={cd:.4f}'))
         plotly_layout(fig5, height=400)
-        fig5.update_layout(xaxis=dict(title="Mach"), yaxis=dict(title="CD"))
+        fig5.update_layout(xaxis=dict(title="Mach"), yaxis=dict(title="CD", range=[0, CD_TOP]))
         show_chart(fig5)
         with st.expander("What is drag coefficient?"):
-            st.markdown("**Drag coefficient** measures air resistance. Watch it spike near Mach 1 — that's the **sound barrier** (transonic drag rise). Past Mach 1.2 it drops as the aircraft is fully supersonic. This spike is why breaking the sound barrier needs so much thrust.")
+            st.markdown("**Drag coefficient** measures air resistance. Watch it more than double around Mach 1 — that's the **sound barrier** (transonic drag rise). Past Mach 1.2 it slowly falls again. The orange line adds the drag the wing pays for making lift, which is large when flying slowly and shoots off the top of the chart. The values are estimates for a jet of this size, because real Tejas drag data is not public.")
 
     with cd2:
         st.markdown('<p class="section-header">ISA Atmosphere Profile</p>', unsafe_allow_html=True)
@@ -2223,14 +2252,13 @@ elif page == "Mathematical Models":
     st.markdown('<p class="model-lead">VAJRA uses simplified textbook models. They show how things behave and why. They are not good enough for design work, and some numbers will differ from the real machines.</p>', unsafe_allow_html=True)
     sweep = np.arange(0.1, 1.801, 0.01)
     drag_9km = np.array([tejas_forces(m, 9000)[3] for m in sweep]) / 1000
-    too_high = sweep[np.argmax(drag_9km > TEJAS_MAX_THRUST)]
     MODELS = [
         ("The air", "Calculated", "ρ = p / (R T)", "International Standard Atmosphere up to 20 km. Above that, density falls by a factor of e every 7 km.",
          "No wind, weather or humidity."),
         ("Lift on the Tejas", "Calculated", "C<sub>L</sub> = m g / (½ρv² S)", f"Level flight, so lift equals weight. Mass is {TEJAS_MASS:,} kg and wing area {TEJAS_WING_AREA} m².",
          "There is no angle of attack, stall or turning in this model."),
-        ("Drag on the Tejas", "Calculated", "D = ½ρv² S C<sub>D</sub>", "C<sub>D</sub> starts at 0.02 and grows with Mach number, with an extra rise between Mach 0.8 and 1.2.",
-         f"Too high when supersonic. At 9,000 m it passes the engine’s {TEJAS_MAX_THRUST:.0f} kN near Mach {too_high:.1f}, and reaches {drag_9km[-1]:.0f} kN at Mach 1.8, the jet’s listed top speed. There is also a small jump at Mach 1.2, where one formula takes over from another."),
+        ("Drag on the Tejas", "Calculated", "D = ½ρv² S (C<sub>D0</sub> + K C<sub>L</sub>²)", f"C<sub>D0</sub> is {TEJAS_CD0} at low speed, rises steeply near Mach 1 to about {max(tejas_zero_lift_drag(m) for m in sweep):.3f}, then slowly falls. K C<sub>L</sub>² is the price of making lift, and matters most when flying slowly.",
+         f"No drag data for the Tejas is public. This is an estimate for a jet of its size, from <a href='https://devendra-ghate.github.io/courses/afm/notes/18-supersonic-level-flight.html' target='_blank' rel='noopener'>these flight mechanics notes</a>. At 9,000 m and Mach 1.8 it gives {drag_9km[-1]:.0f} kN. The engine’s {TEJAS_MAX_THRUST:.0f} kN is a rating for standing still at sea level, and the model does not change it with height or speed. Below a certain speed the jet would stall, which the model marks but does not simulate."),
         ("Shock cone", "Calculated", "sin μ = 1 / M", "μ is the angle between the flight path and the edge of the cone.", "Exact for a tiny point. A real jet makes several shocks."),
         ("Sonic boom strength", "Illustrative", "0.5 + 1.5 (M − 1)", "A simple index that grows with speed, used to draw the N-wave.", "It is not a pressure in pascals, and it ignores the size of the jet."),
         ("Rocket launches", "Calculated", "a = (T − D) / m − g", "Steps forward half a second at a time. Mass drops as fuel burns and again when a stage falls away.",

@@ -25,4 +25,4 @@ The app stays on Streamlit, so the live address keeps working and every calculat
 ## Known limits
 - The Tejas 3D model is built in code to resemble the aircraft. It is not an accurate Mk1A model. To fix that, replace `tejas()` in `hangar/src/models.js` with a licensed, measured model.
 - The Tejas model has no angle of attack, climb or turn, so the flight deck shows none.
-- The Tejas drag formula reads far too high above Mach 1 (about 586 kN at Mach 1.8 and 9,000 m, against an 89 kN engine) and jumps at Mach 1.2. The formula is unchanged. The flight deck lights a warning when drag passes the engine's thrust.
+- The Tejas drag formula was replaced. It used to read 586 kN at Mach 1.8 and 9,000 m, and now reads about 90 kN. It is an estimate for a jet of this size, because real Tejas drag data is not public. Engine thrust is still one fixed number that does not change with height or speed.

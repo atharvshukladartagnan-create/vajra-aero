@@ -107,7 +107,7 @@ Most charts are calculated from published equations. A few are drawn curves that
 | Mach cone geometry | Shockwave half-angle: arcsin(1/M) |
 | Sonic boom N-wave | Overpressure shock profile |
 | Tsiolkovsky rocket equation | Multi-stage delta-v and propellant mass |
-| Transonic drag model | Subsonic + wave drag rise + supersonic |
+| Tejas drag model | Estimate for a jet of this size: drag rise near Mach 1, supersonic wave drag and drag due to lift. Method from [these flight mechanics notes](https://devendra-ghate.github.io/courses/afm/notes/18-supersonic-level-flight.html) |
 | Vis-viva equation | Orbital velocity at any point in an orbit |
 | Keplerian orbit geometry | Elliptical transfer orbits |
 | Radar equation | Detection range vs RCS (4th root scaling) |
