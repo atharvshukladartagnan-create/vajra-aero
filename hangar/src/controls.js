@@ -17,7 +17,7 @@ export function roll(el, text, now = false) {
   [...w.children].forEach((s, i) => s.animate([{ transform: 'translateY(115%) rotate(8deg)' }, { transform: 'none' }], { duration: 620, delay: 90 + i * 22, easing: OUT, fill: 'backwards' }));
   setTimeout(() => old.remove(), 900);
 }
-function sparks(x, y) {
+export function sparks(x, y) {
   if (calm) return; const box = $('fx');
   for (let i = 0; i < 26; i++) {
     const s = document.createElement('i'), a = -Math.PI * (0.04 + 0.92 * Math.random()), d = 70 + Math.random() * 230, w = 10 + Math.random() * 34; s.className = 'spark'; s.style.cssText = `left:${x}px;top:${y}px;width:${w}px`; box.append(s);
@@ -28,7 +28,7 @@ function sparks(x, y) {
 }
 const at = (el, e) => { const b = el.getBoundingClientRect(), key = !e.clientX && !e.clientY; return [key ? b.left + b.width / 2 : e.clientX, key ? b.top + b.height / 2 : e.clientY, b]; };
 // Colour floods the button from the exact point that was touched.
-function flood(el, e) { const [x, y, b] = at(el, e), k = el.querySelector('.ink'); k.style.left = x - b.left + 'px'; k.style.top = y - b.top + 'px'; }
+export function flood(el, e) { const [x, y, b] = at(el, e), k = el.querySelector('.ink'); k.style.left = x - b.left + 'px'; k.style.top = y - b.top + 'px'; }
 
 export function controls(state, api) {
   const go = $('go'), word = go.querySelector('.roll'); let model = null;

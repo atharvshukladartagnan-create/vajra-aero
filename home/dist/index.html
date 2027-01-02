@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VAJRA</title>
+<link rel="preload" href="vajra-display.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="archivo-width.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="home.css"></head><body>
+<div id="stage" aria-hidden="true"></div><svg id="lines" aria-hidden="true"></svg><div id="tags"></div>
+<main id="scroll" tabindex="-1"><div id="flow">
+  <section id="hero"><h1 class="sr">VAJRA, an Indian aerospace simulator</h1>
+    <div class="intro"><p class="lead">Fly India’s jets, missiles and rockets with the real equations behind them.</p>
+      <div class="row"><button class="btn big" data-go="HAL Tejas Mk1A"><i class="ink"></i><span class="roll">Fly the Tejas</span><svg viewBox="0 0 30 30" fill="none" stroke="currentColor" stroke-width="4" aria-hidden="true"><path d="M2 15h24M16 4l11 11-11 11"/></svg></button>
+      <button class="btn line" data-to="flight"><i class="ink"></i><span class="roll">Take off</span></button></div></div></section>
+  <section id="flight"><div class="pin">
+    <article class="beat" data-at="0"><h2><span>Wings carry</span><span data-v="weight" data-u=" kN">96.1 kN</span></h2><p>In level flight, lift has to equal the jet’s weight. Slow down and the wing must work harder to hold it up.</p></article>
+    <article class="beat" data-at="1"><h2><span>Past Mach 1,</span><span>air piles up</span></h2><p>Sound can’t get out of the way any more, so the pressure gathers into a cone. The faster the jet, the tighter the cone.</p></article>
+    <article class="beat" data-at="2"><h2><span>The engine</span><span>pays for it</span></h2><p>Thrust has to match drag just to hold speed. VAJRA’s simple drag formula runs too high past Mach 1, so read these values as a trend.</p></article>
+    <article class="beat" data-at="3"><h2><span data-v="speed" data-u=" km/h">1,970 km/h</span><span>flat out</span></h2><p>Mach 1.8 is the top speed this simulator lets the Tejas reach.</p></article>
+    <dl class="tele"><div><dt>Mach</dt><dd data-v="mach"></dd></div><div><dt>Speed</dt><dd data-v="speed" data-u=" km/h"></dd></div><div><dt>Drag</dt><dd data-v="drag" data-u=" kN"></dd></div><p>Calculated for level flight at <span id="alt"></span> m</p></dl>
+  </div></section>
+  <section id="parts"><div class="pin"><div class="list"><h2>Walk round the jet</h2><ul id="partlist"></ul></div><div class="about" aria-live="polite"><h3></h3><p></p></div><p class="note">This 3D model is built in code to resemble the Tejas. It is not an accurate Mk1A.</p></div></section>
+  <section id="try"><div class="pin"><div class="dial"><output id="bigmach">0.80</output><span>Mach</span></div>
+    <div class="desk"><h2>Push the throttle</h2><svg id="curve" viewBox="0 0 600 220" role="img" aria-label="Drag against Mach number"></svg>
+      <label class="slide"><span class="sr">Mach number</span><input id="mach" type="range" min="0.1" max="1.8" step="0.01" value="0.8"></label>
+      <p class="say"></p><button class="btn big" data-go="HAL Tejas Mk1A"><i class="ink"></i><span class="roll">Open full simulator</span><svg viewBox="0 0 30 30" fill="none" stroke="currentColor" stroke-width="4" aria-hidden="true"><path d="M2 15h24M16 4l11 11-11 11"/></svg></button></div></div></section>
+  <section id="fleet"><div class="pin"><h2>Pick a machine</h2><div class="track"></div></div></section>
+  <section id="maths"><h2>Every number<br>has an equation</h2><ol id="eqs"></ol><button class="btn line" data-go="Mathematical Models"><i class="ink"></i><span class="roll">See the models and their limits</span></button></section>
+  <section id="end"><h2 aria-label="Your turn to fly"><span>Your turn</span><span>to fly</span></h2><div class="row"><button class="btn big" data-go="Mission Challenge Lab"><i class="ink"></i><span class="roll">Try a mission</span><svg viewBox="0 0 30 30" fill="none" stroke="currentColor" stroke-width="4" aria-hidden="true"><path d="M2 15h24M16 4l11 11-11 11"/></svg></button><button class="btn line" data-menu><i class="ink"></i><span class="roll">See all pages</span></button><button class="btn line" data-go="About VAJRA"><i class="ink"></i><span class="roll">About VAJRA</span></button></div></section>
+</div></main>
+<div id="fx" aria-hidden="true"></div><script src="home.js"></script></body></html>

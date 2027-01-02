@@ -40,3 +40,13 @@ div[data-testid="stPlotlyChart"]{border-radius:12px;overflow:hidden}
 @media(max-width:700px){.modebar-container{display:none!important}}
 /* the tracker's invisible refresh timer must not push the stage down */
 .st-key-sat_tracker_refresh{position:absolute!important;height:0!important;overflow:hidden}
+
+/* the home page fills the window and scrolls inside its own frame */
+[data-testid="stMain"]:has(iframe[title*="vajra_home"]){overflow:hidden!important}[data-testid="stMainBlockContainer"]:has(iframe[title*="vajra_home"]){padding:0!important}
+[data-testid="stElementContainer"]:has(iframe[title*="vajra_home"]){position:fixed!important;inset:0;width:100%!important;height:100%!important;z-index:1}iframe[title*="vajra_home"]{position:fixed;inset:0;display:block;width:100vw;height:100vh!important;height:100dvh!important;border:0}
+/* the maths page */
+.model-lead{font-size:clamp(1.1rem,1.5vw,1.4rem)!important;max-width:58ch;line-height:1.5;margin-bottom:clamp(24px,6vh,60px)!important}
+.model{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr) minmax(0,1.2fr);gap:12px 36px;border-top:2px solid rgba(246,241,231,.28);padding:24px 0;transition:border-color .4s}.model h3{font-family:Archivo,sans-serif!important;font-size:1.25rem!important;font-weight:750!important;letter-spacing:-.01em!important;padding:0 0 10px!important;margin:0!important;color:#f6f1e7}
+.model .eq{font-size:clamp(1.35rem,2.1vw,2.15rem);font-weight:700;line-height:1.25;color:#f6f1e7;letter-spacing:-.01em}.model :is(sub,sup){font-size:.6em;line-height:0}.model p{margin:0 0 10px!important;line-height:1.5!important}.model .limit{color:#b3aea3}.model .limit b{color:#f6f1e7}
+.kind{display:inline-block;font-size:.88rem;font-weight:700;padding:5px 11px;border-radius:7px;background:#ff9933;color:#0a0b0d}.kind-illustrative{background:none;box-shadow:inset 0 0 0 1.5px #b3aea3;color:#e9e5db}.kind-live{background:#f6f1e7}
+@media(max-width:800px){.model{grid-template-columns:1fr}}

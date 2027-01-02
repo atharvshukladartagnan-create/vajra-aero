@@ -10,11 +10,11 @@ function build() {
   document.getElementById("vj")?.remove();
   const root = el("div"); root.id = "vj";
   root.innerHTML = `
-    <header class="vj-bar"><button class="vj-mark" type="button" aria-label="VAJRA, go to first page">${letters("VAJRA")}</button>
+    <header class="vj-bar"><button class="vj-mark" type="button" aria-label="VAJRA home">${letters("VAJRA")}</button>
       <div class="vj-tools"><button class="vj-ctl" type="button" aria-label="Controls"><i class="vj-ink"></i><svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M1 6h20M1 16h20"/><circle cx="7" cy="6" r="3" fill="var(--k)"/><circle cx="15" cy="16" r="3" fill="var(--k)"/></svg>${letters("Controls")}</button>
       <button class="vj-menu" type="button" aria-label="Menu" aria-expanded="false" aria-controls="vj-nav"><i></i><i></i></button></div></header>
     <nav class="vj-nav" id="vj-nav" aria-label="Pages" hidden><div class="vj-list"></div><div class="vj-pic" aria-hidden="true"></div></nav>
-    <div class="vj-curtain" aria-hidden="true"><b></b><b></b><b></b><b></b><div class="vj-word"></div><div class="vj-load"><i></i></div></div>
+    <div class="vj-curtain" aria-hidden="true"><b></b><b></b><b></b><b></b><div class="vj-word"></div><div class="vj-load"><p></p><i></i></div></div>
     <div class="vj-fx" aria-hidden="true"></div><div class="vj-say" role="status"></div>`;
   document.body.append(root); return root;
 }
@@ -22,16 +22,23 @@ function build() {
 class Shell {
   constructor() {
     this.root = build(); const q = (s) => this.root.querySelector(s);
-    Object.assign(this, { bar: q(".vj-bar"), nav: q(".vj-nav"), list: q(".vj-list"), pic: q(".vj-pic"), curtain: q(".vj-curtain"), word: q(".vj-word"), load: q(".vj-load i"), fx: q(".vj-fx"), say: q(".vj-say"), btn: q(".vj-menu"), ctl: q(".vj-ctl") });
+    Object.assign(this, { bar: q(".vj-bar"), nav: q(".vj-nav"), list: q(".vj-list"), pic: q(".vj-pic"), curtain: q(".vj-curtain"), word: q(".vj-word"), load: q(".vj-load i"), loadText: q(".vj-load p"), fx: q(".vj-fx"), say: q(".vj-say"), btn: q(".vj-menu"), ctl: q(".vj-ctl") });
     this.layers = [...this.curtain.querySelectorAll("b")]; this.items = []; this.open = false; this.busy = false; this.stage = null;
     this.btn.onclick = (e) => { this.burst(e, this.btn); this.toggle(); };
-    q(".vj-mark").onclick = () => this.go(this.items[0]?.page);
+    q(".vj-mark").onclick = () => this.go("Home");
     this.ctl.onclick = (e) => { this.flood(e, this.ctl); this.burst(e, this.ctl); this.sidebar(); };
     this.ctl.onpointerenter = (e) => this.flood(e, this.ctl);
     document.addEventListener("keydown", (e) => {
       if (!this.open) return; if (e.key === "Escape") { this.toggle(false); this.btn.focus(); }
       if (e.key === "Tab") { const f = [this.btn, ...this.list.querySelectorAll("button")], i = f.indexOf(document.activeElement); e.preventDefault(); f[(i + (e.shiftKey ? -1 : 1) + f.length) % f.length].focus(); }
     });
+    // The home page lives in a frame of its own; it asks here to change page or the colour of the bar.
+    addEventListener("message", (e) => { const d = e.data || {}; if (e.origin !== location.origin) return;
+      if (d.vajra === "go" && this.items.some((i) => i.page === d.page)) this.go(d.page);
+      if (d.vajra === "menu") this.toggle(true);
+      if (d.vajra === "bar") this.bar.classList.toggle("away", !!d.away);
+      if (d.vajra === "tone") this.root.classList.toggle("ink", !!d.ink);
+      if (d.vajra === "load" && this.busy) this.progress(d.value, d.label); });
     addEventListener("message", (e) => { if (e.data?.vajra === "ready") { this.stage = e.source; this.readyAt?.(); if (!this.busy) this.show(); } });
     let last = 0; document.addEventListener("scroll", (e) => { const t = e.target; if (t.dataset?.testid !== "stMain") return; const y = t.scrollTop; if (Math.abs(y - last) > 6) { this.bar.classList.toggle("away", y > last && y > 140); this.bar.classList.toggle("solid", y > innerHeight * 0.8); last = y; } }, true);
     document.addEventListener("pointerdown", (e) => { const t = e.target.closest?.('summary,[data-testid="stSlider"] [data-rac]:has(>div>input),[role="option"],[data-testid="stSelectbox"],[data-testid="stSidebarCollapseButton"] button,[data-baseweb="select"]'); if (t) this.burst(e, t, 9); }, true);
@@ -42,7 +49,7 @@ class Shell {
     this.reveals();
   }
   update({ page, groups, controls }, send) {
-    this.send = send; this.ctl.hidden = !controls; if (!this.busy) this.label(this.panelOpen());
+    if (page !== "Home" && this.page === "Home") { this.root.classList.remove("ink"); this.bar.classList.remove("away"); } this.send = send; this.ctl.hidden = !controls; if (!this.busy) this.label(this.panelOpen());
     const key = JSON.stringify(groups); if (key !== this.key) { this.key = key; this.fill(groups); }
     this.list.querySelectorAll("button").forEach((b) => b.toggleAttribute("aria-current", b.dataset.page === page));
     if (this.page === undefined) { this.page = page; this.intro(page); return; }
@@ -80,6 +87,11 @@ class Shell {
   label(open) { const t = open ? "Close" : "Controls"; if (this.ctl.getAttribute("aria-label") === t) return; this.ctl.setAttribute("aria-label", t); this.ctl.setAttribute("aria-expanded", open); this.ctl.querySelector(".vj-roll").outerHTML = letters(t); if (!calm) this.ctl.querySelectorAll(".vj-roll span").forEach((e, i) => e.animate([{ transform: "translateY(116%)" }, { transform: "none" }], { duration: 520, delay: i * 22, easing: OUT, fill: "backwards" })); }
   show() { try { this.stage?.postMessage({ vajra: "show" }, "*"); } catch { /* frame was replaced */ } }
 
+  // The bar shows what has really finished: fonts, the 3D code, the model, the first frames.
+  progress(v, text) {
+    if (v < this.done) return; this.done = v; this.load.style.transform = `scaleX(${v})`; if (text && text !== this.loadText.textContent) { this.loadText.textContent = text; if (!calm) this.loadText.animate([{ transform: "translateY(100%)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 320, easing: OUT }); }
+  }
+
   /* ---- page curtain: saffron, white and green sweep up, then the name lands on black ---- */
   spell(text) {
     this.word.innerHTML = [...text].map((c) => `<span><em>${c === " " ? "&nbsp;" : c}</em></span>`).join(""); this.word.style.fontSize = "100px";
@@ -90,21 +102,20 @@ class Shell {
     const D = calm ? 1 : 820, step = calm ? 0 : 110;
     const a = this.layers.map((b, i) => b.animate([{ transform: "translateY(105%)" }, { transform: "translateY(0)" }], { duration: D, delay: i * step, easing: SWING, fill: "both" }));
     this.word.querySelectorAll("em").forEach((e, i) => e.animate([{ transform: "translateY(115%) rotate(10deg)" }, { transform: "none" }], { duration: calm ? 1 : 900, delay: calm ? 0 : 430 + i * 38, easing: OUT, fill: "both" }));
-    this.load.animate([{ transform: "scaleX(0)" }, { transform: "scaleX(.82)" }], { duration: calm ? 1 : 3800, delay: calm ? 0 : 500, easing: "cubic-bezier(.1,.7,.2,1)", fill: "both" });
-    await a[a.length - 1].finished;
+    this.done = -1; this.progress(0, "Opening page"); await a[a.length - 1].finished;
   }
   async uncover() {
-    this.load.animate([{ transform: "scaleX(1)" }], { duration: calm ? 1 : 260, easing: "ease-out", fill: "forwards" }); await wait(calm ? 0 : 260);
+    this.progress(1, "Ready"); await wait(calm ? 0 : 260);
     const em = [...this.word.querySelectorAll("em")]; em.forEach((e, i) => e.animate([{ transform: "none" }, { transform: "translateY(-118%) rotate(-8deg)" }], { duration: calm ? 1 : 560, delay: calm ? 0 : i * 24, easing: SWING, fill: "both" }));
     await wait(calm ? 0 : 260); this.show();
     const L = [...this.layers].reverse(), a = L.map((b, i) => b.animate([{ transform: "translateY(0)" }, { transform: "translateY(-105%)" }], { duration: calm ? 1 : 880, delay: calm ? 0 : i * 80, easing: SWING, fill: "both" }));
-    await a[a.length - 1].finished; this.curtain.classList.remove("on"); this.load.getAnimations().forEach((x) => x.cancel()); this.say.textContent = "";
+    await a[a.length - 1].finished; this.curtain.classList.remove("on"); this.say.textContent = "";
   }
   async intro(page) {
     this.busy = true; const it = this.items.find((i) => i.page === page); this.curtain.classList.add("on"); this.layers.forEach((b) => b.animate([{ transform: "translateY(0)" }, { transform: "translateY(0)" }], { duration: 1, fill: "both" }));
     try { await Promise.race([document.fonts.load('900 100px "Vajra Display"'), wait(700)]); } catch { /* fallback face */ }
     this.spell("VAJRA"); this.word.querySelectorAll("em").forEach((e, i) => e.animate([{ transform: "translateY(115%) rotate(10deg)" }, { transform: "none" }], { duration: calm ? 1 : 1000, delay: calm ? 0 : i * 70, easing: OUT, fill: "both" }));
-    this.load.animate([{ transform: "scaleX(0)" }, { transform: "scaleX(.82)" }], { duration: calm ? 1 : 3800, easing: "cubic-bezier(.1,.7,.2,1)", fill: "both" });
+    this.done = -1; this.progress(0.08, "Starting");
     const skipped = new Promise((r) => { this.skip = r; });
     await Promise.race([skipped, Promise.all([wait(calm ? 0 : 1300), this.stage || !it?.stage ? 0 : Promise.race([new Promise((r) => { this.readyAt = r; }), wait(8000)])])]); this.skip = null; await this.uncover(); this.busy = false;
   }

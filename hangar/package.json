@@ -5,10 +5,12 @@
   "description": "3D viewer used by the VAJRA Streamlit app",
   "type": "module",
   "scripts": {
-    "build": "esbuild src/main.js --bundle --minify --format=iife --legal-comments=eof --loader:.jpg=file --asset-names=[name] --outfile=dist/hangar.js && esbuild src/feel.js --bundle --minify --format=iife --global-name=Feel --outfile=../ui/feel.js"
+    "build": "esbuild src/main.js --bundle --minify --format=iife --legal-comments=eof --loader:.jpg=file --asset-names=[name] --outfile=dist/hangar.js && esbuild src/home.js --bundle --minify --format=iife --legal-comments=eof --loader:.jpg=empty --outfile=../home/dist/home.js && esbuild src/feel.js --bundle --minify --format=iife --global-name=Feel --outfile=../ui/feel.js"
   },
   "devDependencies": {
     "esbuild": "^0.24.0",
+    "gsap": "^3.15.1",
+    "lenis": "^1.3.32",
     "three": "0.170.0"
   }
 }

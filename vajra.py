@@ -8,7 +8,7 @@ from sgp4.api import Satrec, WGS72
 from sgp4.api import jday
 from streamlit_autorefresh import st_autorefresh
 
-from vajra_ui import hangar, shell, show_chart
+from vajra_ui import hangar, home, shell, show_chart
 
 st.set_page_config(page_title="VAJRA - Indian Aerospace Simulator", layout="wide", page_icon="⚡", initial_sidebar_state="collapsed")
 
@@ -154,22 +154,52 @@ def show_stage_cards(stages):
         """, unsafe_allow_html=True)
 
 
+TEJAS_WING_AREA = 38.4
+TEJAS_MASS = 9800
+TEJAS_MAX_MACH = 1.8
+TEJAS_CEILING = 16500
+TEJAS_MAX_THRUST = 89.0
+TEJAS_DRAG_CD0 = 0.02
+
+
+def tejas_forces(mach, altitude):
+    """Dynamic pressure, drag and lift coefficients, drag, lift and weight in level flight."""
+    _, _, rho, speed_of_sound = isa_atmosphere(altitude)
+    q = 0.5 * rho * (mach * speed_of_sound)**2
+    if mach < 0.8:
+        cd = TEJAS_DRAG_CD0 + 0.06 * (mach**2)
+    elif mach < 1.2:
+        cd = TEJAS_DRAG_CD0 + 0.06 * (mach**2) + 0.2 * (mach - 0.8)**2
+    else:
+        cd = TEJAS_DRAG_CD0 + 0.06 * (mach**2) + 0.015 / (mach**2)
+
+    cl = (TEJAS_MASS * 9.81) / (q * TEJAS_WING_AREA) if q > 0 else 0
+    return q, cd, cl, q * TEJAS_WING_AREA * cd, q * TEJAS_WING_AREA * cl, TEJAS_MASS * 9.81
+
+
+# ================================================================
+# HOME
+# ================================================================
+if page == "Home":
+    HOME_ALT = 9000
+    sweep = [round(0.1 + 0.01 * i, 2) for i in range(171)]
+    forces = [tejas_forces(m, HOME_ALT) for m in sweep]
+    home({
+        "alt": HOME_ALT, "wing": TEJAS_WING_AREA, "mass": TEJAS_MASS, "thrust": TEJAS_MAX_THRUST, "mach": sweep,
+        "speed": [round(float(m * isa_atmosphere(HOME_ALT)[3] * 3.6), 1) for m in sweep],
+        "cl": [round(float(f[2]), 4) for f in forces], "cd": [round(float(f[1]), 5) for f in forces],
+        "drag": [round(float(f[3]) / 1000, 3) for f in forces], "weight": round(forces[0][5] / 1000, 1),
+    })
+
 # ================================================================
 # HAL TEJAS Mk1A
 # ================================================================
-if page == "HAL Tejas Mk1A":
+elif page == "HAL Tejas Mk1A":
     st.sidebar.markdown('<p class="section-header">Tejas Controls</p>', unsafe_allow_html=True)
     mach = st.sidebar.slider("Mach Number", 0.1, 1.8, 0.8, 0.01,
         help="Mach = speed / speed of sound. Tejas maxes out at Mach 1.8.")
     altitude = st.sidebar.slider("Altitude (m)", 0, 16500, 5000, 100,
         help="Height above sea level. Tejas ceiling is 16,500 m.")
-
-    TEJAS_WING_AREA = 38.4
-    TEJAS_MASS = 9800
-    TEJAS_MAX_MACH = 1.8
-    TEJAS_CEILING = 16500
-    TEJAS_MAX_THRUST = 89.0
-    TEJAS_DRAG_CD0 = 0.02
 
     temp, pressure_atm, rho, speed_of_sound = isa_atmosphere(altitude)
     aircraft_speed = mach * speed_of_sound
@@ -181,18 +211,7 @@ if page == "HAL Tejas Mk1A":
     else:
         regime, regime_class = "SUPERSONIC", "regime-supersonic"
 
-    q = 0.5 * rho * aircraft_speed**2
-    if mach < 0.8:
-        cd = TEJAS_DRAG_CD0 + 0.06 * (mach**2)
-    elif mach < 1.2:
-        cd = TEJAS_DRAG_CD0 + 0.06 * (mach**2) + 0.2 * (mach - 0.8)**2
-    else:
-        cd = TEJAS_DRAG_CD0 + 0.06 * (mach**2) + 0.015 / (mach**2)
-
-    cl = (TEJAS_MASS * 9.81) / (q * TEJAS_WING_AREA) if q > 0 else 0
-    drag = q * TEJAS_WING_AREA * cd
-    lift = q * TEJAS_WING_AREA * cl
-    weight = TEJAS_MASS * 9.81
+    q, cd, cl, drag, lift, weight = tejas_forces(mach, altitude)
     thrust_required = drag
     g_load = lift / weight if weight > 0 else 0
 
@@ -2223,6 +2242,37 @@ elif page == "Live Satellite Tracker":
 # ================================================================
 # ABOUT
 # ================================================================
+elif page == "Mathematical Models":
+    st.markdown('<p class="section-header">The maths, and where it stops</p>', unsafe_allow_html=True)
+    st.markdown('<p class="model-lead">VAJRA uses simplified textbook models. They show how things behave and why. They are not good enough for design work, and some numbers will differ from the real machines.</p>', unsafe_allow_html=True)
+    sweep = np.arange(0.1, 1.801, 0.01)
+    drag_9km = np.array([tejas_forces(m, 9000)[3] for m in sweep]) / 1000
+    too_high = sweep[np.argmax(drag_9km > TEJAS_MAX_THRUST)]
+    MODELS = [
+        ("The air", "Calculated", "ρ = p / (R T)", "International Standard Atmosphere up to 20 km. Above that, density falls by a factor of e every 7 km.",
+         "No wind, weather or humidity."),
+        ("Lift on the Tejas", "Calculated", "C<sub>L</sub> = m g / (½ρv² S)", f"Level flight, so lift equals weight. Mass is {TEJAS_MASS:,} kg and wing area {TEJAS_WING_AREA} m².",
+         "There is no angle of attack, stall or turning in this model."),
+        ("Drag on the Tejas", "Calculated", "D = ½ρv² S C<sub>D</sub>", "C<sub>D</sub> starts at 0.02 and grows with Mach number, with an extra rise between Mach 0.8 and 1.2.",
+         f"Too high when supersonic. At 9,000 m it passes the engine’s {TEJAS_MAX_THRUST:.0f} kN near Mach {too_high:.1f}, and reaches {drag_9km[-1]:.0f} kN at Mach 1.8, the jet’s listed top speed. There is also a small jump at Mach 1.2, where one formula takes over from another."),
+        ("Shock cone", "Calculated", "sin μ = 1 / M", "μ is the angle between the flight path and the edge of the cone.", "Exact for a tiny point. A real jet makes several shocks."),
+        ("Sonic boom strength", "Illustrative", "0.5 + 1.5 (M − 1)", "A simple index that grows with speed, used to draw the N-wave.", "It is not a pressure in pascals, and it ignores the size of the jet."),
+        ("Rocket launches", "Calculated", "a = (T − D) / m − g", "Steps forward half a second at a time. Mass drops as fuel burns and again when a stage falls away.",
+         "The rocket climbs straight up and never tips over towards orbit, so it goes higher than the real one. Drag uses the same size and shape for every rocket."),
+        ("Radar range", "Calculated", "R = (P G² λ² σ / (4π)³ P<sub>min</sub>)<sup>1/4</sup>", "Standard radar equation with a 30 dB antenna. In the Mission lab, the Earth’s curve also limits range.",
+         "The radar sizes of aircraft are estimates, because the real ones are secret. The pattern around each aircraft is a drawn shape, not a measurement."),
+        ("Missile paths", "Illustrative", "Simple drawn paths", "BrahMos climbs, cruises and dives. Akash flies towards the point where the target will be.",
+         "These show the idea of each flight. They are not real guidance or real performance."),
+        ("Coming back from orbit", "Calculated", "q = 1.83 × 10<sup>−4</sup> √(ρ / r) v³", "Steps the Gaganyaan capsule down through the air with drag, a little lift, heating and two sets of parachutes.",
+         "Heat shield temperature is a rough straight-line estimate from the heating rate, capped at 3,500 °C."),
+        ("Orbits", "Calculated", "v = √(GM (2 / r − 1 / a))", "Gives speed, period and the burn needed to change orbit around the Earth or Moon.", "The Earth and Moon are perfect spheres, and no other body pulls on the spacecraft."),
+        ("Live satellites", "Live data", "SGP4", "The standard method for predicting satellite positions, fed with orbits from CelesTrak.",
+         "If CelesTrak can’t be reached, the page uses stored orbits and says so. Stored orbits get less accurate with age."),
+        ("The 3D models", "Illustrative", "Built in code", "Shapes, paint, engine flames and heat haze are made to look right.", "They resemble the real vehicles but are not accurate copies. They never feed into the calculations."),
+    ]
+    st.markdown("".join(f'<div class="model"><div><h3>{name}</h3><span class="kind kind-{kind.split()[0].lower()}">{kind}</span></div><div class="eq">{eq}</div><div><p>{what}</p><p class="limit"><b>Where it stops.</b> {limit}</p></div></div>'
+                        for name, kind, eq, what, limit in MODELS), unsafe_allow_html=True)
+
 elif page == "About VAJRA":
     st.markdown('<p class="section-header">About VAJRA</p>', unsafe_allow_html=True)
     st.markdown(f"""

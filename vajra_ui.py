@@ -11,6 +11,9 @@ import streamlit.components.v1 as components
 _DIST = Path(__file__).parent / "hangar" / "dist"
 _viewer = components.declare_component("vajra_hangar", path=str(_DIST)) if (_DIST / "hangar.js").exists() else None
 
+_HOME = Path(__file__).parent / "home" / "dist"
+_home = components.declare_component("vajra_home", path=str(_HOME)) if (_HOME / "home.js").exists() else None
+
 _shell = st.components.v2.component("vajra_shell", css=(Path(__file__).parent / "ui" / "shell.css").read_text(encoding="utf-8"),
                                     js="".join((Path(__file__).parent / "ui" / f).read_text(encoding="utf-8") for f in ("feel.js", "shell.js")), isolate_styles=False)
 
@@ -37,11 +40,11 @@ _MENU = {
              ("PSLV-XL", "PSLV-XL", "PSLV", "pslv", 1), ("GSLV Mk III (LVM3)", "LVM3", "LVM3", "lvm3", 1),
              ("Live Satellite Tracker", "Live satellites", "LIVE", "globe", 1)],
     "Private space": [("Agnikul Cosmos — Agnibaan", "Agnibaan", "AGNIBAAN", "agnibaan", 1), ("Skyroot — Vikram-1", "Vikram-1", "VIKRAM-1", "vikram1", 1)],
-    "Explore": [("Compare Platforms", "Compare", "COMPARE", "amca", 0), ("Satellite Orbit Visualizer", "Orbit lab", "ORBIT", "satellite", 1),
-                ("Mission Challenge Lab", "Mission lab", "MISSION", "capsule", 0), ("About VAJRA", "About", "ABOUT", "tejas", 0)],
+    "Explore": [("Home", "Home", "VAJRA", "tejas", 1), ("Compare Platforms", "Compare", "COMPARE", "amca", 0), ("Satellite Orbit Visualizer", "Orbit lab", "ORBIT", "satellite", 1),
+                ("Mission Challenge Lab", "Mission lab", "MISSION", "capsule", 0), ("Mathematical Models", "The maths", "MATHS", "globe", 0), ("About VAJRA", "About", "ABOUT", "tejas", 0)],
 }
 _PAGES = [item[0] for items in _MENU.values() for item in items]
-_NO_CONTROLS = {"Compare Platforms", "Mission Challenge Lab", "About VAJRA"}
+_NO_CONTROLS = {"Home", "Mathematical Models", "Compare Platforms", "Mission Challenge Lab", "About VAJRA"}
 
 
 def _read(name):
@@ -62,12 +65,19 @@ def shell():
     """Styles, top bar, full-screen menu and page curtain. Returns the page to draw."""
     st.markdown(_page_css(), unsafe_allow_html=True)
     page = getattr(st.session_state.get("vajra_shell"), "page", None)
-    page = page if page in _PAGES else _PAGES[0]
+    page = page if page in _PAGES else "Home"
     groups = [{"name": name, "items": [dict(zip(("page", "label", "word", "img", "stage"), item)) for item in items]} for name, items in _MENU.items()]
     _shell(key="vajra_shell", data={"page": page, "groups": groups, "controls": page not in _NO_CONTROLS}, on_page_change=lambda: None)
-    if page in _NO_CONTROLS:
+    if page in _NO_CONTROLS and page != "Home":
         st.markdown('<div class="page-top"></div>', unsafe_allow_html=True)
     return page
+
+
+def home(flight):
+    """Full-screen opening page. The camera follows the scroll; every number comes from `flight`, worked out in Python."""
+    fleet = [{"page": p, "label": label, "img": img, "group": g} for g, items in _MENU.items() if g != "Explore" for p, label, _, img, _ in items if img != "globe"]
+    if _home:
+        _home(flight=flight, fleet=fleet, key="vajra_home", default=None)
 
 
 def hangar(model, title, subtitle, mach=None, sats=None):
