@@ -12,7 +12,7 @@ _DIST = Path(__file__).parent / "hangar" / "dist"
 _viewer = components.declare_component("vajra_hangar", path=str(_DIST)) if (_DIST / "hangar.js").exists() else None
 
 _shell = st.components.v2.component("vajra_shell", css=(Path(__file__).parent / "ui" / "shell.css").read_text(encoding="utf-8"),
-                                    js=(Path(__file__).parent / "ui" / "shell.js").read_text(encoding="utf-8"), isolate_styles=False)
+                                    js="".join((Path(__file__).parent / "ui" / f).read_text(encoding="utf-8") for f in ("feel.js", "shell.js")), isolate_styles=False)
 
 SURFACE = "#111417"
 INK, INK_2 = "#f6f1e7", "#b3aea3"

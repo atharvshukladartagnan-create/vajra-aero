@@ -1,4 +1,6 @@
 // The buttons over the 3D stage and everything that happens when they are pressed.
+import { physical, reticle } from './feel.js';
+
 const $ = (id) => document.getElementById(id);
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const OUT = 'cubic-bezier(.16,1,.3,1)', SWING = 'cubic-bezier(.65,.05,0,1)';
@@ -25,7 +27,6 @@ function sparks(x, y) {
   r.animate([{ transform: 'translate(-50%,-50%) scale(0)', opacity: 0.9 }, { transform: 'translate(-50%,-50%) scale(1)', opacity: 0 }], { duration: 900, easing: OUT }).onfinish = () => r.remove();
 }
 const at = (el, e) => { const b = el.getBoundingClientRect(), key = !e.clientX && !e.clientY; return [key ? b.left + b.width / 2 : e.clientX, key ? b.top + b.height / 2 : e.clientY, b]; };
-function squash(el) { if (!calm) el.animate([{ transform: 'scale(1)' }, { transform: 'scale(.9,.84)', offset: 0.16 }, { transform: 'scale(1.06,1.1)', offset: 0.42 }, { transform: 'scale(.985,.97)', offset: 0.68 }, { transform: 'scale(1)' }], { duration: 620, easing: 'ease-out' }); }
 // Colour floods the button from the exact point that was touched.
 function flood(el, e) { const [x, y, b] = at(el, e), k = el.querySelector('.ink'); k.style.left = x - b.left + 'px'; k.style.top = y - b.top + 'px'; }
 
@@ -37,11 +38,13 @@ export function controls(state, api) {
     for (const k of ['spin', 'blur', 'mirror']) $(k).setAttribute('aria-pressed', state[k]);
   };
   go.onclick = (e) => {
-    const [x, y] = at(go, e); state.motion = !state.motion; flood(go, e); squash(go); ui();
+    const [x, y] = at(go, e); state.motion = !state.motion; flood(go, e); ui();
     if (state.motion) { api.press(); sparks(x, y); if (!calm) { document.body.classList.remove('hit'); void document.body.offsetWidth; document.body.classList.add('hit'); } }
   };
-  for (const k of ['spin', 'blur', 'mirror']) $(k).onclick = (e) => { flood($(k), e); squash($(k)); state[k] = !state[k]; ui(); };
-  $('reset').onclick = (e) => { flood($('reset'), e); squash($('reset')); $('reset').classList.remove('tap'); void $('reset').offsetWidth; $('reset').classList.add('tap'); api.reset(); };
+  for (const k of ['spin', 'blur', 'mirror']) $(k).onclick = (e) => { flood($(k), e); state[k] = !state[k]; ui(); };
+  $('reset').onclick = (e) => { flood($('reset'), e); $('reset').classList.remove('tap'); void $('reset').offsetWidth; $('reset').classList.add('tap'); api.reset(); };
   for (const k of ['spin', 'blur', 'mirror', 'reset']) { const r = $(k).querySelector('.roll'), t = r.textContent; r.textContent = ''; roll(r, t, true); $(k).addEventListener('pointerenter', (e) => flood($(k), e)); }
+  physical(go); for (const k of ['spin', 'blur', 'mirror', 'reset']) physical($(k), { pull: 0.22, reach: 8 });
+  reticle((t, b) => (b === go ? '' : b ? '' : t.tagName === 'CANVAS' ? 'Drag to rotate' : ''));
   return ui;
 }

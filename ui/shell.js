@@ -35,6 +35,10 @@ class Shell {
     addEventListener("message", (e) => { if (e.data?.vajra === "ready") { this.stage = e.source; this.readyAt?.(); if (!this.busy) this.show(); } });
     let last = 0; document.addEventListener("scroll", (e) => { const t = e.target; if (t.dataset?.testid !== "stMain") return; const y = t.scrollTop; if (Math.abs(y - last) > 6) { this.bar.classList.toggle("away", y > last && y > 140); this.bar.classList.toggle("solid", y > innerHeight * 0.8); last = y; } }, true);
     document.addEventListener("pointerdown", (e) => { const t = e.target.closest?.('summary,[data-testid="stSlider"] [data-rac]:has(>div>input),[role="option"],[data-testid="stSelectbox"],[data-testid="stSidebarCollapseButton"] button,[data-baseweb="select"]'); if (t) this.burst(e, t, 9); }, true);
+    Feel.physical(this.btn, { pull: 0.34 }); Feel.physical(this.ctl); Feel.physical(q(".vj-mark"), { pull: 0.18, reach: 8 });
+    Feel.reticle((t, b) => (b?.dataset.page ? "Open" : t.closest?.('[data-testid="stPlotlyChart"]') ? "Read values" : ""));
+    // The intro can be skipped with a click or any key.
+    const skip = () => this.skip?.(); addEventListener("keydown", skip); this.curtain.addEventListener("pointerdown", skip);
     this.reveals();
   }
   update({ page, groups, controls }, send) {
@@ -101,7 +105,8 @@ class Shell {
     try { await Promise.race([document.fonts.load('900 100px "Vajra Display"'), wait(700)]); } catch { /* fallback face */ }
     this.spell("VAJRA"); this.word.querySelectorAll("em").forEach((e, i) => e.animate([{ transform: "translateY(115%) rotate(10deg)" }, { transform: "none" }], { duration: calm ? 1 : 1000, delay: calm ? 0 : i * 70, easing: OUT, fill: "both" }));
     this.load.animate([{ transform: "scaleX(0)" }, { transform: "scaleX(.82)" }], { duration: calm ? 1 : 3800, easing: "cubic-bezier(.1,.7,.2,1)", fill: "both" });
-    await Promise.all([wait(calm ? 0 : 1300), this.stage || !it?.stage ? 0 : Promise.race([new Promise((r) => { this.readyAt = r; }), wait(8000)])]); await this.uncover(); this.busy = false;
+    const skipped = new Promise((r) => { this.skip = r; });
+    await Promise.race([skipped, Promise.all([wait(calm ? 0 : 1300), this.stage || !it?.stage ? 0 : Promise.race([new Promise((r) => { this.readyAt = r; }), wait(8000)])])]); this.skip = null; await this.uncover(); this.busy = false;
   }
   async go(page) {
     if (!page || this.busy) return; if (page === this.page) { this.toggle(false); document.querySelector('[data-testid="stMain"]')?.scrollTo({ top: 0, behavior: calm ? "auto" : "smooth" }); return; }

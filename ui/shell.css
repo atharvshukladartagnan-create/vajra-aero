@@ -16,7 +16,7 @@
 .open .vj-menu i{width:26px}.open .vj-menu i:first-child{transform:translateY(4px) rotate(45deg)}.open .vj-menu i:last-child{transform:translateY(-4px) rotate(-45deg)}.open #vj .vj-menu,#vj.open .vj-menu{background:var(--ink);color:var(--saffron)}#vj.open .vj-ctl{opacity:0;pointer-events:none}
 .vj-roll{display:inline-block;overflow:hidden;white-space:nowrap;line-height:1.16;height:1.16em;vertical-align:top}.vj-roll span{display:inline-block;position:relative;transition:transform .55s var(--swing);transition-delay:calc(var(--i)*.018s)}.vj-roll span:after{content:attr(data-c);position:absolute;left:0;top:116%}
 @media(hover:hover){#vj button:hover .vj-roll span{transform:translateY(-116%)}#vj .vj-ctl:hover{color:var(--ink);--k:var(--paper)}.vj-ctl:hover .vj-ink:before{transform:scale(1)}.vj-ctl:hover circle:first-of-type{transform:translateX(8px)}.vj-ctl:hover circle:last-of-type{transform:translateX(-8px)}#vj .vj-menu:hover i:first-child{transform:none}#vj.open .vj-menu:hover i:first-child{transform:translateY(4px) rotate(135deg)}#vj.open .vj-menu:hover i:last-child{transform:translateY(-4px) rotate(45deg)}#vj .vj-menu:hover i{width:26px}}
-#vj button:active .vj-roll,#vj .vj-menu:active{transform:scale(.93)}
+
 .vj-nav{position:fixed;inset:0;z-index:999994;background:var(--saffron);color:var(--ink);clip-path:ellipse(100% 0% at 50% 0%);transition:clip-path .8s var(--swing);display:grid;grid-template-columns:minmax(0,1fr) min(32vw,62vh);gap:5vw;padding:clamp(96px,14vh,140px) clamp(16px,3vw,48px) clamp(20px,4vh,48px);overflow:auto;overscroll-behavior:contain}
 .vj-nav.in{clip-path:ellipse(150% 145% at 50% 0%)}
 .vj-list{columns:2;column-gap:4vw;align-self:center}.vj-list section{break-inside:avoid;margin:0 0 clamp(20px,4vh,40px)}
