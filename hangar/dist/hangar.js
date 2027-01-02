@@ -4105,11 +4105,13 @@ void main() {
     gl_FragColor=vec4(c,a);
   }`},Gu={uniforms:{tDiffuse:{value:null},tVel:{value:null},uScale:{value:1}},vertexShader:"varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",fragmentShader:`uniform sampler2D tDiffuse,tVel;uniform float uScale;varying vec2 vUv;
   // One NaN pixel would be smeared into a black rectangle by the bloom, so none may pass.
-  vec3 safe(vec2 u){vec3 c=texture2D(tDiffuse,u).rgb;return (c.r>=0.&&c.r<2e3&&c.g>=0.&&c.g<2e3&&c.b>=0.&&c.b<2e3)?c:vec3(-1.);}
+  // Windows' shader compiler may drop ordinary NaN comparisons, so this looks at the raw exponent bits.
+  bool bad(float x){return (floatBitsToUint(x)&0x7f800000u)==0x7f800000u;}
+  vec3 safe(vec2 u){vec3 c=texture2D(tDiffuse,u).rgb;if(bad(c.r)||bad(c.g)||bad(c.b))return vec3(-1.);return clamp(c,0.,400.);}
   float ig(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}
   void main(){
-    vec2 v=texture2D(tVel,vUv).xy;
-    for(int i=0;i<8;i++){float a=float(i)*.7853982;vec2 n=texture2D(tVel,vUv+vec2(cos(a),sin(a))*.012).xy;if(dot(n,n)>dot(v,v)*1.6)v=n;}
+    vec2 v=texture2D(tVel,vUv).xy;if(bad(v.x)||bad(v.y))v=vec2(0.);
+    for(int i=0;i<8;i++){float a=float(i)*.7853982;vec2 n=texture2D(tVel,vUv+vec2(cos(a),sin(a))*.012).xy;if(!bad(n.x)&&!bad(n.y)&&dot(n,n)>dot(v,v)*1.6)v=n;}
     v*=uScale;float l=length(v);if(l>.07)v*=.07/l;
     vec3 c=safe(vUv);float w=1.;
     if(c.r<0.){c=vec3(0.);w=0.;vec2 px=vec2(1.)/vec2(textureSize(tDiffuse,0));for(int i=0;i<8;i++){float a=float(i)*.7853982;vec3 s=safe(vUv+vec2(cos(a),sin(a))*px*3.);if(s.r>=0.){c+=s;w+=1.;}}w=max(w,1.);c/=w;w=1.;}

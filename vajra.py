@@ -588,6 +588,7 @@ elif page == "Chandrayaan 3":
             st.markdown("Same as perigee/apogee but for the Moon. Periselene = closest point to the lunar surface. Aposelene = farthest point. Named after Selene, the Greek Moon goddess.")
 
         fig_lunar = go.Figure()
+        theta = np.linspace(0, 2 * np.pi, 500)
         moon_surface_x = R_MOON * np.cos(theta)
         moon_surface_y = R_MOON * np.sin(theta)
         fig_lunar.add_trace(go.Scatter(x=moon_surface_x, y=moon_surface_y, mode='lines',
