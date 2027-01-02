@@ -6,7 +6,7 @@
 .vj-bar{position:fixed;inset:0 0 auto;z-index:999995;display:flex;justify-content:space-between;align-items:center;padding:clamp(14px,2vw,26px) clamp(16px,3vw,48px);pointer-events:none;transition:transform .75s var(--swing)}
 .vj-bar>*,.vj-tools>*{pointer-events:auto}.vj-bar.away{transform:translateY(-110%)}.open .vj-bar{transform:none}
 .vj-bar:before{content:"";position:absolute;inset:0;background:#07090c;transform:scaleY(0);transform-origin:50% 0;transition:transform .6s var(--swing);z-index:-1}.vj-bar.solid:before{transform:none}.open .vj-bar:before{transform:scaleY(0)}
-#vj .vj-mark{font:900 clamp(26px,2.5vw,38px)/1 var(--display);letter-spacing:-.03em;transition:color .5s}#vj.open .vj-mark,#vj.ink .vj-mark{color:var(--ink)}
+#vj .vj-mark{font:900 clamp(26px,2.5vw,38px)/1 var(--display);letter-spacing:-.03em;transition:color .5s}#vj.open .vj-mark,#vj.ink .vj-mark{color:var(--ink)}#vj .vj-mark{transition:color .5s,opacity .35s,visibility 0s}#vj.nomark:not(.open) .vj-mark{opacity:0;visibility:hidden;transition:opacity .35s,visibility 0s .35s}
 .vj-tools{display:flex;gap:10px}
 #vj .vj-ctl{--k:transparent;height:56px;padding:0 20px;border-radius:11px;display:flex;align-items:center;gap:12px;overflow:hidden;font-size:16px;font-weight:700;background:rgba(8,10,14,.55);box-shadow:inset 0 0 0 2px var(--paper);transition:color .35s,opacity .4s}
 .vj-ctl>:not(.vj-ink){position:relative}.vj-ctl svg{width:22px}.vj-ctl circle{transition:transform .6s var(--swing)}

@@ -1,4 +1,4 @@
-// Opening page. Scrolling flies the camera round the Tejas; the numbers come from Python, which
+// Home page. It opens on the letters in landing.js, then scrolling flies the camera round the Tejas; the numbers come from Python, which
 // works out the whole Mach sweep once with the same function the simulator page uses.
 import * as THREE from 'three';
 import gsap from 'gsap';
@@ -10,17 +10,18 @@ import Lenis from 'lenis';
 import { Hangar, hooks, state, reduced } from './engine.js';
 import { roll, flood, sparks } from './controls.js';
 import { physical, reticle } from './feel.js';
+import { Landing } from './landing.js';
 
 gsap.registerPlugin(ScrollTrigger, SplitText, DrawSVGPlugin, ScrambleTextPlugin);
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const post = (d) => { if (parent !== window) parent.postMessage(d, '*'); };
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), mix = (a, b, t) => a + (b - a) * t;
-const scroller = $('#scroll'); let app = null, D = null, lenis = null;
+const scroller = $('#scroll'); let app = null, D = null, lenis = null, land = null, live = false;
 const step = (value, label) => post({ vajra: 'load', value, label });
 
 /* ---- camera: every stop is a bearing, height angle, distance and aim point ---- */
 const S = (az, el, d, x, y, z = 0, o = {}) => ({ az, el, d, x, y, z, lens: 0, fov: 32, ox: 0, oy: 0, ...o });
-const HERO = S(39, 6, 18.4, 0, 1.9);
+const HERO = S(50, 8, 16.4, 0, 2.2);
 const FLIGHT = [S(118, 40, 21, -0.6, 2, 0, { ox: 0.2, oy: 0.1 }), S(66, 9, 30, -1, 2.2, 0, { ox: 0.18, oy: 0.14 }), S(212, 10, 19, -2, 2.2, 0, { ox: 0.22, oy: 0.12 }), S(296, 4, 27, 0, 2.2, 0, { ox: 0.17, oy: 0.2 })];
 const TRY = S(52, 8, 30, 0, 2, 0, { ox: -0.24, oy: -0.1 }), END = S(64, 7, 26, 0, 2, 0, { ox: 0.14, oy: 0.2 });
 const PARTS = [
@@ -37,7 +38,7 @@ function between(list, p) {
   const n = list.length - 1, i = Math.min(n - 1, Math.floor(p * n)), t = ease(clamp((p * n - i - 0.18) / 0.64)), a = list[i], b = list[i + 1], o = {};
   for (const k in a) o[k] = mix(a[k], b[k], t); return o;
 }
-const at = { flight: 0, parts: 0, try: 0, over: false }, mouse = { x: 0, y: 0, sx: 0, sy: 0 }, turn = { to: 0, x: 0 };
+const at = { zoom: 0, flight: 0, parts: 0, try: 0, over: false }, mouse = { x: 0, y: 0, sx: 0, sy: 0 }, turn = { to: 0, x: 0 };
 let now = null, part = 0, mach = 0.1, want = 0.1, chosen = 0.8, zone = 'hero';
 function direct(dt) {
   const c0 = app.cam; let g = HERO; if (zone === 'flight') g = between([HERO, ...FLIGHT], at.flight); else if (zone === 'parts') g = PARTS[part].cam; else if (zone === 'try') g = TRY; else if (zone === 'end') g = END;
@@ -49,13 +50,14 @@ function direct(dt) {
   t.set(now.x, now.y, now.z); c.position.set(Math.cos(az) * Math.cos(el), Math.sin(el), Math.sin(az) * Math.cos(el)).multiplyScalar(now.d).add(t); c.position.y = Math.max(0.45, c.position.y); c.lookAt(t);
   // Slide the picture sideways or up so the jet never sits behind the words.
   const w = app.root.clientWidth, h = app.root.clientHeight; c.setViewOffset(w, h, -now.ox * w, (0.04 + now.oy) * h, w, h); c.updateMatrixWorld(); app.rig.updateMatrixWorld();
-  app.title.g.visible = zone === 'hero' || (zone === 'flight' && at.flight < 0.2); app.focus = now.d; app.lens = now.lens;
+  app.title.g.visible = false; app.focus = now.d; app.lens = now.lens;
   // Roll into the turn as the camera swings, and follow the pointer a little.
   const lean = state.motion ? clamp(mouse.sx * 0.1 + (lenis?.velocity || 0) * 0.0035, -0.28, 0.28) : 0; app.bank += (lean - app.bank) * (1 - Math.exp(-dt * 3));
-  mach += (want - mach) * (1 - Math.exp(-dt * 5)); if (Math.abs(want - mach) < 0.002) mach = want; state.mach = Math.max(0.1, mach); numbers(); lines();
+  lines();
 }
 
-/* ---- live numbers ---- */
+/* ---- live numbers, which keep working without 3D ---- */
+function settle(dt) { mach += (want - mach) * (1 - Math.exp(-dt * 5)); if (Math.abs(want - mach) < 0.002) mach = want; state.mach = Math.max(0.1, mach); numbers(); }
 const row = (m) => clamp(Math.round((m - D.mach[0]) * 100), 0, D.mach.length - 1), fmt = (v, d) => v.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
 let shownRow = -1, slots = [];
 function numbers() {
@@ -89,8 +91,8 @@ function lines() {
 
 /* ---- sections ---- */
 function enter(next) {
-  if (next === zone) return; zone = next; state.motion = zone === 'flight' ? at.flight > 0.03 : zone === 'try' || zone === 'end'; if (zone !== 'flight') setBeat(-1);
-  annotate(zone === 'parts' ? [callFor(part)] : []); if (zone === 'try' || zone === 'end') want = chosen; if (zone === 'hero') want = 0.1;
+  if (next === zone) return; zone = next; state.motion = zone !== 'parts'; if (zone !== 'flight') setBeat(-1);
+  annotate(zone === 'parts' ? [callFor(part)] : []); if (zone === 'try' || zone === 'end') want = chosen; if (zone === 'hero') want = 0.3; $('#word').classList.toggle('under', zone !== 'hero');
 }
 const callFor = (i) => ({ p: PARTS[i].at, dx: 90, dy: -90, t: PARTS[i].name });
 function setBeat(i) { if (i === beat) return; beat = i; $$('.beat').forEach((b, n) => b.classList.toggle('on', n === i)); if (zone === 'flight') annotate(CALL[i] || []); }
@@ -102,9 +104,12 @@ function pick(i) {
 const trig = (trigger, o) => ScrollTrigger.create({ trigger, scroller, ...o });
 function story() {
   const T = (id, start = 'top 50%', end = 'bottom 50%') => trig(id, { start, end, onToggle: (s) => { if (s.isActive) enter(id.slice(1)); } });
-  T('#hero', 'top top'); T('#flight'); T('#parts'); T('#try'); T('#end', 'top 60%', 'bottom top');
+  T('#hero', 'top top'); T('#flight'); let tone = null, bare = null;
+  trig('#hero', { start: 'top top', end: 'bottom bottom', onUpdate: (s) => { land.p = at.zoom = s.progress; } });
+  // Dark bar on the pale opening screen. The small VAJRA mark waits until the big one has gone.
+  const look = () => { const hero = zone === 'hero', ink = hero && at.zoom < 0.5, hide = hero && at.zoom < 0.4; if (ink !== tone && (hero || tone)) { tone = ink; post({ vajra: 'tone', ink }); } if (hide !== bare) { bare = hide; post({ vajra: 'mark', hide }); } $('#hero .pin').classList.toggle('gone', at.zoom > 0.04); $('#hero .pin').dataset.pale = at.zoom < 0.5 ? '1' : '0'; }; gsap.ticker.add(look); T('#parts'); T('#try'); T('#end', 'top 60%', 'bottom top');
   trig('#flight', { start: 'top 60%', end: 'bottom bottom', onUpdate: (s) => {
-    at.flight = s.progress; if (zone !== 'flight') return; state.motion = s.progress > 0.03; const n = s.progress * 4; setBeat(n < 0.55 ? -1 : Math.min(3, Math.floor(n - 0.45)));
+    at.flight = s.progress; if (zone !== 'flight') return; const n = s.progress * 4; setBeat(n < 0.55 ? -1 : Math.min(3, Math.floor(n - 0.45)));
     want = n < 1.5 ? mix(0.3, 0.75, clamp(n / 1.5)) : n < 2.5 ? mix(0.9, 1.45, clamp((n - 1.5) / 0.8)) : mix(1.45, 1.8, clamp((n - 2.5) / 1.2));
   } });
   // Headlines open from condensed to wide as the jet gains speed.
@@ -150,24 +155,27 @@ const EQS = [
 ];
 
 /* ---- start ---- */
-let shown = false, begun = false; function reveal() { if (shown) return; shown = true; document.body.classList.add('on'); app?.title.play(); }
+let shown = false, begun = false; function reveal() { if (shown) return; shown = true; document.body.classList.add('on'); land.enter(); }
 function begin(args) {
-  if (begun) return; begun = true; D = args.flight; $('#alt').textContent = fmt(D.alt, 0); slots = $$('[data-v]');
+  if (begun) return; begun = true; D = args.flight; land = new Landing($('#word'), $('#letters')); $('#alt').textContent = fmt(D.alt, 0); slots = $$('[data-v]');
   $('.track').innerHTML = args.fleet.map((f) => `<button class="card" type="button" data-go="${f.page}"><span class="pic"><img src="photos/${f.img}.webp" alt="" loading="lazy"></span><strong>${f.label}</strong><small>${f.group}</small></button>`).join('');
   $('#eqs').innerHTML = EQS.map(([e, t]) => `<li><b>${e}</b><span>${t}</span></li>`).join('');
   PARTS.forEach((p, i) => { const li = document.createElement('li'), b = document.createElement('button'); b.type = 'button'; b.textContent = p.name; b.onclick = () => pick(i); li.append(b); $('#partlist').append(li); });
   $$('.roll').forEach((r) => { const t = r.textContent; r.textContent = ''; roll(r, t, true); $$('.l', r).forEach((l, i) => l.style.setProperty('--i', i)); });
   $$('.btn').forEach((b) => { physical(b); b.addEventListener('pointerenter', (e) => flood(b, e)); b.addEventListener('click', (e) => { flood(b, e); sparks(e.clientX || innerWidth / 2, e.clientY || innerHeight / 2); }); });
-  document.addEventListener('click', (e) => { const g = e.target.closest('[data-go]'), t = e.target.closest('[data-to]'); if (g) post({ vajra: 'go', page: g.dataset.go }); if (e.target.closest('[data-menu]')) post({ vajra: 'menu' }); if (t) { const y = $('#' + t.dataset.to).offsetTop + innerHeight * 0.95; lenis ? lenis.scrollTo(y, { duration: 2.6 }) : scroller.scrollTo({ top: y }); } });
-  reticle((t, b) => (b?.classList.contains('card') ? 'Open' : zone === 'parts' && !b ? 'Drag to look around' : ''));
-  const frame = Promise.all([document.fonts.load('900 100px "Vajra Display"'), document.fonts.load('900 100px Archivo')]).catch(() => {}); step(0.2, 'Loading type');
+  document.addEventListener('click', (e) => { const g = e.target.closest('[data-go]'), t = e.target.closest('[data-to]'); if (g) post({ vajra: 'go', page: g.dataset.go }); if (e.target.closest('[data-menu]')) post({ vajra: 'menu' }); if (t) { const y = $('#' + t.dataset.to).offsetTop + (t.dataset.to === 'fleet' ? 0 : innerHeight * 0.95); lenis ? lenis.scrollTo(y, { duration: t.dataset.to === 'fleet' ? 1.6 : 3.4, easing: (q) => (q < 0.5 ? 4 * q * q * q : 1 - (-2 * q + 2) ** 3 / 2) }) : scroller.scrollTo({ top: y }); } });
+  reticle((t, b) => (b?.classList.contains('card') || b?.classList.contains('letter') ? 'Open' : zone === 'parts' && !b ? 'Drag to look around' : ''));
+  // The film fills in behind everything until the 3D is running, and stays if it never starts.
+  let t0 = performance.now(), fade = 1, opened = false; const open = () => { if (opened) return; opened = true; post({ vajra: 'ready', model: 'home' }); setTimeout(reveal, parent === window ? 0 : 2500); };
+  const show = () => { const n = performance.now(), dt = (n - t0) / 1000; t0 = n; const to = live && !app.lost ? 1 - clamp((at.zoom - 0.88) / 0.12) : 1; fade = at.zoom < 0.88 ? 1 : fade + (to - fade) * (1 - Math.exp(-dt * 9)); const need = fade > 0.01 && !at.over; $('#word').style.opacity = fade > 0.99 ? 1 : fade.toFixed(3); $('#word').style.visibility = need ? '' : 'hidden'; settle(Math.min(dt, 0.05)); land.mx = mouse.x; land.my = mouse.y; land.play(need && !document.hidden); if (need) land.frame(dt); requestAnimationFrame(show); }; show();
+  const frame = Promise.all([land.load((v) => step(0.1 + v * 0.45, 'Loading the films')), document.fonts.load('900 100px "Vajra Display"'), document.fonts.load('900 100px Archivo')]).catch(() => {}); step(0.1, 'Loading the films');
   frame.then(() => {
-    step(0.35, 'Starting 3D'); if (!reduced) { lenis = new Lenis({ wrapper: scroller, content: $('#flow'), lerp: 0.11 }); lenis.on('scroll', ScrollTrigger.update); gsap.ticker.add((t) => lenis.raf(t * 1000)); gsap.ticker.lagSmoothing(0); }
+    step(0.6, 'Starting 3D'); if (!reduced) { lenis = new Lenis({ wrapper: scroller, content: $('#flow'), lerp: 0.11 }); lenis.on('scroll', ScrollTrigger.update); gsap.ticker.add((t) => lenis.raf(t * 1000)); gsap.ticker.lagSmoothing(0); }
     throttle(); story(); pick(0);
     setTimeout(() => {
-      try { app = new Hangar($('#stage')); } catch (err) { console.error(err); document.body.classList.add('flat'); post({ vajra: 'ready' }); return; }
-      step(0.55, 'Building the Tejas'); state.model = 'tejas'; state.spin = false; app.load('tejas'); app.intro = 1; app.title.set('VAJRA'); app.drive = direct; hooks.step = () => step(0.85, 'Drawing the first frame'); hooks.ready = () => { post({ vajra: 'ready', model: 'home' }); setTimeout(reveal, parent === window ? 0 : 2500); };
-      const see = () => { app.visible = !at.over; requestAnimationFrame(see); }; see();
+      try { app = new Hangar($('#stage')); } catch (err) { console.error(err); app = null; open(); return; }
+      step(0.7, 'Building the Tejas'); state.model = 'tejas'; state.spin = false; state.motion = true; app.load('tejas'); app.intro = 1; app.drive = direct; hooks.step = () => step(0.85, 'Drawing the first frame'); hooks.ready = () => { live = true; open(); };
+      const see = () => { app.visible = !live || (!at.over && (zone !== 'hero' || at.zoom > 0.6)); requestAnimationFrame(see); }; see(); setTimeout(open, 3500);
     }, 30);
   });
   addEventListener('pointermove', (e) => { mouse.x = e.clientX / innerWidth * 2 - 1; mouse.y = e.clientY / innerHeight * 2 - 1; }, { passive: true });

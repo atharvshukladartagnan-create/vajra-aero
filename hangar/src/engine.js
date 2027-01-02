@@ -12,7 +12,7 @@ import { Title } from './title.js';
 MODELS.globe = globe;
 
 // What the page around the engine wants to hear about.
-export const hooks = { ui() {}, gauge() {}, ready() {}, step() {}, HEIGHT: 680 };
+export const hooks = { ui() {}, gauge() {}, ready() {}, step() {}, lost() {}, HEIGHT: 680 };
 const SHUTTER = 1 / 40;
 export const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 export const state = { model: null, mach: 0.8, motion: false, blur: !reduced, spin: !reduced, mirror: true };
@@ -141,6 +141,9 @@ export class Hangar {
     r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
     r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 0.92;
     root.appendChild(r.domElement);
+    // Hand the graphics memory back on leaving the page, so moving around never runs the browser out of 3D views.
+    addEventListener('pagehide', () => { r.setAnimationLoop(null); r.dispose(); r.forceContextLoss(); });
+    r.domElement.addEventListener('webglcontextlost', () => { this.lost = true; hooks.lost(true); }); r.domElement.addEventListener('webglcontextrestored', () => { this.lost = false; this.born = this.count || 0; hooks.lost(false); });
     this.scene = new THREE.Scene();
     this.cam = new THREE.PerspectiveCamera(32, 2, 0.1, 400);
     this.ctl = new OrbitControls(this.cam, r.domElement);
@@ -202,7 +205,7 @@ export class Hangar {
   }
   frame(now) {
     const raw = (now - this.last) / 1000; this.last = now;
-    if (!this.visible || document.hidden || !this.m) return;
+    if (!this.visible || this.lost || document.hidden || !this.m) return;
     const dt = Math.min(raw, 0.05); this.t += dt;
     // Lower the resolution on slower GPUs rather than dropping frames.
     this.slow = raw > 0.034 ? this.slow + 1 : Math.max(0, this.slow - 0.5);

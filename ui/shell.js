@@ -38,6 +38,7 @@ class Shell {
       if (d.vajra === "menu") this.toggle(true);
       if (d.vajra === "bar") this.bar.classList.toggle("away", !!d.away);
       if (d.vajra === "tone") this.root.classList.toggle("ink", !!d.ink);
+      if (d.vajra === "mark") this.root.classList.toggle("nomark", !!d.hide);
       if (d.vajra === "load" && this.busy) this.progress(d.value, d.label); });
     addEventListener("message", (e) => { if (e.data?.vajra === "ready") { this.stage = e.source; this.readyAt?.(); if (!this.busy) this.show(); } });
     let last = 0; document.addEventListener("scroll", (e) => { const t = e.target; if (t.dataset?.testid !== "stMain") return; const y = t.scrollTop; if (Math.abs(y - last) > 6) { this.bar.classList.toggle("away", y > last && y > 140); this.bar.classList.toggle("solid", y > innerHeight * 0.8); last = y; } }, true);
@@ -49,7 +50,7 @@ class Shell {
     this.reveals();
   }
   update({ page, groups, controls }, send) {
-    if (page !== "Home" && this.page === "Home") { this.root.classList.remove("ink"); this.bar.classList.remove("away"); } this.send = send; this.ctl.hidden = !controls; if (!this.busy) this.label(this.panelOpen());
+    if (page !== "Home" && this.page === "Home") { this.root.classList.remove("ink", "nomark"); this.bar.classList.remove("away"); } this.send = send; this.ctl.hidden = !controls; if (!this.busy) this.label(this.panelOpen());
     const key = JSON.stringify(groups); if (key !== this.key) { this.key = key; this.fill(groups); }
     this.list.querySelectorAll("button").forEach((b) => b.toggleAttribute("aria-current", b.dataset.page === page));
     if (this.page === undefined) { this.page = page; this.intro(page); return; }

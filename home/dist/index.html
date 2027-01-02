@@ -3,12 +3,12 @@
 <title>VAJRA</title>
 <link rel="preload" href="vajra-display.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="archivo-width.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="home.css"></head><body>
-<div id="stage" aria-hidden="true"></div><svg id="lines" aria-hidden="true"></svg><div id="tags"></div>
+<div id="stage" aria-hidden="true"></div><canvas id="word" aria-hidden="true"></canvas><svg id="lines" aria-hidden="true"></svg><div id="tags"></div>
 <main id="scroll" tabindex="-1"><div id="flow">
-  <section id="hero"><h1 class="sr">VAJRA, an Indian aerospace simulator</h1>
+  <section id="hero"><div class="pin"><h1 class="sr">VAJRA, an Indian aerospace simulator</h1><div id="letters"></div>
     <div class="intro"><p class="lead">Fly India’s jets, missiles and rockets with the real equations behind them.</p>
-      <div class="row"><button class="btn big" data-go="HAL Tejas Mk1A"><i class="ink"></i><span class="roll">Fly the Tejas</span><svg viewBox="0 0 30 30" fill="none" stroke="currentColor" stroke-width="4" aria-hidden="true"><path d="M2 15h24M16 4l11 11-11 11"/></svg></button>
-      <button class="btn line" data-to="flight"><i class="ink"></i><span class="roll">Take off</span></button></div></div></section>
+      <div class="row"><button class="btn big" data-to="flight"><i class="ink"></i><span class="roll">Take off</span><svg viewBox="0 0 30 30" fill="none" stroke="currentColor" stroke-width="4" aria-hidden="true"><path d="M2 15h24M16 4l11 11-11 11"/></svg></button>
+      <button class="btn line" data-to="fleet"><i class="ink"></i><span class="roll">Pick a machine</span></button></div></div></div></section>
   <section id="flight"><div class="pin">
     <article class="beat" data-at="0"><h2><span>Wings carry</span><span data-v="weight" data-u=" kN">96.1 kN</span></h2><p>In level flight, lift has to equal the jet’s weight. Slow down and the wing must work harder to hold it up.</p></article>
     <article class="beat" data-at="1"><h2><span>Past Mach 1,</span><span>air piles up</span></h2><p>Sound can’t get out of the way any more, so the pressure gathers into a cone. The faster the jet, the tighter the cone.</p></article>

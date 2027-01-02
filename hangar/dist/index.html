@@ -33,7 +33,7 @@ button:focus-visible{outline:3px solid var(--paper);outline-offset:3px}
 .spark{position:absolute;height:3px;margin-top:-1.5px;background:linear-gradient(90deg,transparent,#ffd9a8 40%,#fff);transform-origin:0 50%;border-radius:2px}
 .ring{position:absolute;width:150vmax;height:150vmax;border-radius:50%;background:radial-gradient(circle,rgba(255,190,110,.0) 30%,rgba(255,170,80,.5) 52%,rgba(255,240,215,.75) 60%,transparent 70%);mix-blend-mode:screen}
 #lid:before,#lid:after{content:"";position:absolute;left:0;right:0;height:9vh;background:#000;transform:scaleY(0)}#lid:before{top:0;transform-origin:50% 0}#lid:after{bottom:0;transform-origin:50% 100%}.hit #lid:before,.hit #lid:after{animation:lid 2.6s var(--swing)}@keyframes lid{0%,100%{transform:scaleY(0)}28%,62%{transform:scaleY(1)}}
-#fail{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:#b9b6ae;padding:40px}
+#fail{position:absolute;left:clamp(18px,3vw,48px);right:clamp(18px,3vw,48px);bottom:clamp(20px,4vh,44px);max-width:34em;font-size:17px;line-height:1.5;color:#f6f1e7;z-index:3}
 @media(max-width:700px){#bar{flex-direction:column;align-items:flex-start;gap:14px}#go{height:66px}.opt button{height:42px;padding:0 11px;font-size:13px}#sub{font-size:14px}#gauge{top:92px}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{transition-duration:.01s!important;transition-delay:0s!important;animation:none!important}}
 </style></head><body>
@@ -43,5 +43,5 @@ button:focus-visible{outline:3px solid var(--paper);outline-offset:3px}
 <div id="bar"><div class="act"><div><div class="mask"><h1 id="title"></h1></div><div class="mask"><p id="sub"></p></div></div>
 <button id="go" type="button"><i class="ink"></i><span class="roll"></span><svg viewBox="0 0 30 30" fill="none" stroke="currentColor" stroke-width="4" aria-hidden="true"><path d="M2 15h24M16 4l11 11-11 11"/></svg></button></div>
 <div class="opt"><button id="spin" type="button"><i class="ink"></i><span class="roll">Turntable</span></button><button id="blur" type="button"><i class="ink"></i><span class="roll">Motion blur</span></button><button id="mirror" type="button"><i class="ink"></i><span class="roll">Reflections</span></button><button id="reset" type="button"><i class="ink"></i><span class="roll">Reset view</span></button></div></div>
-<div id="fail" hidden>3D view needs WebGL, which this browser has switched off. Everything else on the page still works.</div>
+<div id="fail" hidden></div>
 <script src="hangar.js"></script></body></html>

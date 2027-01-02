@@ -4,7 +4,7 @@
 
 ### India's Aerospace Physics Simulator
 
-[![Live App](https://img.shields.io/badge/LAUNCH_APP-vajra--hal--tejas.streamlit.app-ff9933?style=for-the-badge&logo=streamlit&logoColor=white)](https://vajra-hal-tejas.streamlit.app)
+[![Live App](https://img.shields.io/badge/LAUNCH_APP-vajra--indian--aerospace.streamlit.app-ff9933?style=for-the-badge&logo=streamlit&logoColor=white)](https://vajra-indian-aerospace.streamlit.app)
 
 [![Python](https://img.shields.io/badge/Python-3.9+-3776AB?style=flat-square&logo=python&logoColor=white)](https://python.org)
 [![Streamlit](https://img.shields.io/badge/Streamlit-1.30+-FF4B4B?style=flat-square&logo=streamlit&logoColor=white)](https://streamlit.io)
@@ -15,7 +15,7 @@
 
 Built on textbook equations, and every chart says where its numbers come from.
 
-[Launch App](https://vajra-hal-tejas.streamlit.app) | [Features](#features) | [Physics](#physics-models) | [Run Locally](#run-locally)
+[Launch App](https://vajra-indian-aerospace.streamlit.app) | [Features](#features) | [Physics](#physics-models) | [Run Locally](#run-locally)
 
 </div>
 
@@ -41,7 +41,7 @@ To change it: edit `hangar/src`, then run `npm ci && npm run build` in `hangar`.
 
 ## Interface
 
-The saffron button at the top right opens the full-screen menu. Controls opens the sliders for the page you are on. The code is in `ui/`: `shell.js` and `shell.css` are the top bar, menu and page curtain, `deck.js` is the Tejas flight deck, `chart.js` draws every chart, and `page.css` styles the rest. `hangar/src/home.js` is the home page. People who ask their device for less motion get instant changes instead of animations.
+The saffron button at the top right opens the full-screen menu. Controls opens the sliders for the page you are on. The code is in `ui/`: `shell.js` and `shell.css` are the top bar, menu and page curtain, `deck.js` is the Tejas flight deck, `chart.js` draws every chart, and `page.css` styles the rest. `hangar/src/home.js` is the home page, and `hangar/src/landing.js` is its opening screen, where each letter of VAJRA is a window on a film. The films are in `home/dist/film`, recorded from the 3D scenes with `hangar/film.cjs`. People who ask their device for less motion get instant changes instead of animations.
 
 Type is set in Archivo by Omnibus-Type, under the SIL Open Font License (`hangar/assets/fonts/OFL.txt`). Other credits are in `ui/CREDITS.md`.
 
